@@ -219,7 +219,7 @@ public:
             pair_list.B, this->calculate_rates_int_syms_b))),
         NP::Access::B(NP::Access::read(NP::sym_vector<REAL>(
             pair_list.B, this->calculate_rates_real_syms_b))),
-        NP::Access::write(this->total_reaction_rate),
+        NP::Access::A(NP::Access::write(this->total_reaction_rate)),
         NP::Access::write(this->device_rate_buffer),
         NP::Access::read(reaction_data.get_rng_kernel()));
 
@@ -359,9 +359,10 @@ protected:
                     //!< any pre-requisite data relating to a
                     //!< derived reaction.
   NP::Sym<REAL> weight_change_sym;
-  size_t max_buffer_size; //!< max buffer size for data on the reactions object
-  std::array<INT, 2> reactants;
-  std::array<INT, num_products> products;
+  size_t max_buffer_size{
+      0}; //!< max buffer size for data on the reactions object
+  std::array<INT, 2> reactants{};
+  std::array<INT, num_products> products{};
   REACTION_DATA_T reaction_data;
   REACTION_KERNELS_T reaction_kernels;
   std::shared_ptr<NP::DescendantProducts> descendant_particles_a;
@@ -550,7 +551,7 @@ public:
                                                       accessors, products, dt);
           }
         },
-        NP::Access::read(this->weight_change_sym),
+        NP::Access::A(NP::Access::read(this->weight_change_sym)),
         NP::Access::write(this->descendant_particles_a),
         NP::Access::write(this->descendant_particles_b),
         NP::Access::A(NP::Access::read(NP::ParticlePairLoopIndex{})),
@@ -566,7 +567,7 @@ public:
             NP::sym_vector<REAL>(pair_list.B, this->apply_real_syms_b))),
         NP::Access::read(this->device_rate_buffer),
         NP::Access::read(this->pre_req_data),
-        NP::Access::write(this->total_reaction_rate));
+        NP::Access::A(NP::Access::read(this->total_reaction_rate)));
 
     this->descendant_particles_a->reset(npart_block);
     this->descendant_particles_b->reset(npart_block);
