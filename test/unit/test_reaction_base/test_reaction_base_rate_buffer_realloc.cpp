@@ -21,17 +21,24 @@ TEST(LinearReactionBase, device_rate_buffer_reallocation) {
                                        Species("ELECTRON")),
               DataCalculator<FixedRateData>(FixedRateData(1))) {}
 
-    const NP::LocalArraySharedPtr<REAL> &get_device_rate_buffer_derived() {
-      return this->get_device_rate_buffer();
-    }
+    using AbstractReaction::get_device_rate_buffer;
+    using AbstractReaction::get_device_weight_buffer;
   };
 
   auto test_reaction = TestDeviceRateBufferReaction(particle_group);
+  auto empty_subgroup = particle_sub_group(
+      particle_group, [=](auto istate) { return istate[0] == 99; },
+      NP::Access::read(NP::Sym<INT>("INTERNAL_STATE")));
+  test_reaction.calculate_rates(empty_subgroup, 0, 1);
+  test_reaction.apply(empty_subgroup, 0, 1, 0.25, particle_group);
+  EXPECT_EQ(test_reaction.get_device_rate_buffer()->size, 0u);
+  EXPECT_EQ(test_reaction.get_device_weight_buffer()->size, 0u);
 
   // Starting particle number in cell #0: 100
   test_reaction.blockwise_flush_buffer(particle_sub_group(particle_group), 0,
                                        1);
-  EXPECT_EQ(test_reaction.get_device_rate_buffer_derived()->size, 200);
+  EXPECT_EQ(test_reaction.get_device_rate_buffer()->size, 200u);
+  EXPECT_EQ(test_reaction.get_device_weight_buffer()->size, 200u);
 
   // Subtract 70 particles
   std::vector<INT> cells;
@@ -46,10 +53,12 @@ TEST(LinearReactionBase, device_rate_buffer_reallocation) {
 
   particle_group->remove_particles(cells.size(), cells, layers);
 
-  // Check resize of device_rate_buffer to n_part_cell*2 = 60
+  // Check resize of device_rate_buffer and device_weight_buffer to
+  // n_part_cell*2 = 60
   test_reaction.blockwise_flush_buffer(particle_sub_group(particle_group), 0,
                                        1);
-  EXPECT_EQ(test_reaction.get_device_rate_buffer_derived()->size, 60);
+  EXPECT_EQ(test_reaction.get_device_rate_buffer()->size, 60u);
+  EXPECT_EQ(test_reaction.get_device_weight_buffer()->size, 60u);
 
   particle_group->sycl_target->free();
   particle_group->domain->mesh->free();

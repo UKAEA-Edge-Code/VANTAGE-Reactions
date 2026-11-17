@@ -6,9 +6,11 @@ namespace VANTAGE::Reactions {
 
 AbstractReaction::AbstractReaction(NP::SYCLTargetSharedPtr sycl_target,
                                    const PropertiesMap properties_map)
-    : sycl_target_stored(sycl_target),
-      device_rate_buffer(
+    : device_rate_buffer(
           std::make_shared<NP::LocalArray<REAL>>(sycl_target, 0, 0.0)),
+      device_weight_buffer(
+          std::make_shared<NP::LocalArray<REAL>>(sycl_target, 0, 0.0)),
+      sycl_target_stored(sycl_target),
       pre_req_data(
           std::make_shared<NP::NDLocalArray<REAL, 2>>(sycl_target, 0, 0)),
       max_buffer_size(16384 *

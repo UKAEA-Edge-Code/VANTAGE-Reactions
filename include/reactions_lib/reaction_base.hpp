@@ -381,7 +381,7 @@ struct LinearReactionBaseImpl : public AbstractReaction {
         NP::Access::read(device_rate_buffer),
         NP::Access::read(this->get_pre_req_data()),
         NP::Access::read(device_weight_buffer),
-        NP::Access::write(this->get_total_reaction_rate()));
+        NP::Access::read(this->get_total_reaction_rate()));
 
     INT npart_block = 0;
     for (auto cx = cell_idx_start; cx < cell_idx_end; cx++) {
