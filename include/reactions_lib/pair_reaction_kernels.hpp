@@ -88,7 +88,7 @@ struct PairReactionKernelArgumentPack {
 namespace detail {
 template <typename DEVICE, int N>
 using kernel_parent_signature = void (DEVICE::*)(
-    PairReactionKernelAccessors &, const std::array<int, N> &) const;
+    PairReactionKernelAccessors &, const std::array<INT, N> &) const;
 
 template <typename DEVICE, typename = void>
 struct has_parent_kernel : std::false_type {};
@@ -126,7 +126,7 @@ struct PairReactionKernelsBaseOnDevice
    * @param out_states Explicit descendant species IDs.
    */
   void parent_kernel(PairReactionKernelAccessors &accessors,
-                     const std::array<int, num_products> &out_states) const {}
+                     const std::array<INT, num_products> &out_states) const {}
 };
 
 /**

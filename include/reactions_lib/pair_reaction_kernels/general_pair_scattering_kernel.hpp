@@ -27,7 +27,7 @@ struct PairScatteringKernelsOnDevice
    * @param out_states Array defining the IDs of descendant particles.
    */
   void parent_kernel(PairReactionKernelAccessors &accessors,
-                     const std::array<int, 2> &out_states) const {
+                     const std::array<INT, 2> &out_states) const {
     accessors.descendant_products_a.set_parent(accessors.index_a, 0);
     accessors.descendant_products_b.set_parent(accessors.index_b, 0);
   }
@@ -45,7 +45,7 @@ struct PairScatteringKernelsOnDevice
    */
   void scattering_kernel(REAL &modified_weight,
                          PairReactionKernelAccessors &accessors,
-                         const std::array<int, 2> &out_states,
+                         const std::array<INT, 2> &out_states,
                          double dt) const {
     const INT pair_row = accessors.pair_index.get_loop_linear_index();
     for (int dimx = 0; dimx < ndim_velocity; dimx++) {
@@ -71,7 +71,7 @@ struct PairScatteringKernelsOnDevice
    */
   void weight_kernel(REAL &modified_weight,
                      PairReactionKernelAccessors &accessors,
-                     const std::array<int, 2> &out_states, double dt) const {
+                     const std::array<INT, 2> &out_states, double dt) const {
     accessors.descendant_products_a.at_real(accessors.index_a, 0,
                                             this->descendant_weight_ind_a, 0) =
         modified_weight;
@@ -92,7 +92,7 @@ struct PairScatteringKernelsOnDevice
    */
   void transformation_kernel(REAL &modified_weight,
                              PairReactionKernelAccessors &accessors,
-                             const std::array<int, 2> &out_states,
+                             const std::array<INT, 2> &out_states,
                              double dt) const {
     accessors.descendant_products_a.at_int(
         accessors.index_a, 0, this->descendant_internal_state_ind_a, 0) =
@@ -115,7 +115,7 @@ struct PairScatteringKernelsOnDevice
    */
   void feedback_kernel(REAL &modified_weight,
                        PairReactionKernelAccessors &accessors,
-                       const std::array<int, 2> &out_states, double dt) const {
+                       const std::array<INT, 2> &out_states, double dt) const {
     accessors.req_real_props_a.at(this->weight_ind_a, 0) -= modified_weight;
     accessors.req_real_props_b.at(this->weight_ind_b, 0) -= modified_weight;
   }

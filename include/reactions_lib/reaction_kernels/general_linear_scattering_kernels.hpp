@@ -36,7 +36,7 @@ struct LinearScatteringKernelsOnDevice : public ReactionKernelsBaseOnDevice<1> {
    */
   void scattering_kernel(REAL &modified_weight,
                          SingleReactionKernelAccessors &accessors,
-                         const std::array<int, 1> &out_states,
+                         const std::array<INT, 1> &out_states,
                          double dt) const {
     for (int dimx = 0; dimx < ndim_velocity; dimx++) {
       accessors.descendant_products.at_real(
@@ -59,7 +59,7 @@ struct LinearScatteringKernelsOnDevice : public ReactionKernelsBaseOnDevice<1> {
    */
   void weight_kernel(REAL &modified_weight,
                      SingleReactionKernelAccessors &accessors,
-                     const std::array<int, 1> &out_states, double dt) const {
+                     const std::array<INT, 1> &out_states, double dt) const {
     accessors.descendant_products.at_real(
         accessors.index, 0, this->descendant_weight_ind, 0) = modified_weight;
   }
@@ -77,7 +77,7 @@ struct LinearScatteringKernelsOnDevice : public ReactionKernelsBaseOnDevice<1> {
    */
   void transformation_kernel(REAL &modified_weight,
                              SingleReactionKernelAccessors &accessors,
-                             const std::array<int, 1> &out_states,
+                             const std::array<INT, 1> &out_states,
                              double dt) const {
     accessors.descendant_products.at_int(accessors.index, 0,
                                          this->descendant_internal_state_ind,
@@ -97,7 +97,7 @@ struct LinearScatteringKernelsOnDevice : public ReactionKernelsBaseOnDevice<1> {
    */
   void feedback_kernel(REAL &modified_weight,
                        SingleReactionKernelAccessors &accessors,
-                       const std::array<int, 1> &out_states, double dt) const {
+                       const std::array<INT, 1> &out_states, double dt) const {
 
     if constexpr (with_sources) {
       std::array<REAL, ndim_velocity> k_V_pre, k_V_post;

@@ -57,26 +57,26 @@ struct AbstractReactionKernelsOnDevice {
    * @param dt Current effective timestep.
    */
   void scattering_kernel(REAL &modified_weight, ACCESSOR_PACK_T &accessors,
-                         const std::array<int, num_products> &out_states,
+                         const std::array<INT, num_products> &out_states,
                          double dt) const {}
   /** @copydoc scattering_kernel */
   void weight_kernel(REAL &modified_weight, ACCESSOR_PACK_T &accessors,
-                     const std::array<int, num_products> &out_states,
+                     const std::array<INT, num_products> &out_states,
                      double dt) const {}
   /** @copydoc scattering_kernel */
   void transformation_kernel(REAL &modified_weight, ACCESSOR_PACK_T &accessors,
-                             const std::array<int, num_products> &out_states,
+                             const std::array<INT, num_products> &out_states,
                              double dt) const {}
   /** @copydoc scattering_kernel */
   void feedback_kernel(REAL &modified_weight, ACCESSOR_PACK_T &accessors,
-                       const std::array<int, num_products> &out_states,
+                       const std::array<INT, num_products> &out_states,
                        double dt) const {}
 };
 
 namespace detail {
 template <typename DEVICE, typename ACCESSORS, int N>
 using kernel_operation_signature = void (DEVICE::*)(REAL &, ACCESSORS &,
-                                                    const std::array<int, N> &,
+                                                    const std::array<INT, N> &,
                                                     double) const;
 
 template <typename DEVICE, typename ACCESSORS, typename = void>
