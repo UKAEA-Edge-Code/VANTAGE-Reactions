@@ -3,6 +3,7 @@
 #include "particle_properties_map.hpp"
 #include "reactions/neso_particles_namespace_alias.hpp"
 #include "transformation_wrapper.hpp"
+#include "util_functors.hpp"
 
 namespace VANTAGE::Reactions {
 
@@ -89,6 +90,160 @@ private:
  */
 bool panicked(NP::ParticleSubGroupSharedPtr particle_group,
               const PropertiesMap properties_map = PropertiesMap());
+
+/**
+ * @brief Construct a marking strategy that selects particles according to a
+ * comparison between one component of a particle property and a threshold
+ * value.
+ *
+ * This is the generic form; the named comparison factories below (such as
+ * make_less_than_marker) wrap it with the corresponding comparison functor
+ * from util_functors.
+ *
+ * @tparam FUNCTOR Stateless comparison functor taking (value, threshold) and
+ * returning bool, e.g. util_functors::LessThan
+ * @tparam T Particle property value type, e.g. REAL or INT
+ * @tparam VALUE Type of the threshold value
+ * @param base_name Prefix for the strategy's profiling name, e.g. "less_than:"
+ * @param property Particle property to compare against the threshold
+ * @param threshold Threshold value for the comparison
+ * @param component Index of the property component to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
+ * particles for which the comparison holds
+ */
+template <typename FUNCTOR, typename T, typename VALUE>
+inline std::shared_ptr<MarkingStrategy>
+make_comparison_marker(const std::string &base_name, NP::Sym<T> property,
+                       VALUE threshold, int component = 0) {
+
+  return make_direct_marking_strategy(
+      base_name + property.name,
+      [=](auto value) { return FUNCTOR{}(value[component], threshold); },
+      NP::Access::read(property));
+}
+
+/**
+ * @brief Construct a marking strategy selecting particles whose property
+ * component is strictly less than a threshold value.
+ *
+ * @tparam T Particle property value type, e.g. REAL or INT
+ * @tparam VALUE Type of the threshold value
+ * @param property Particle property to compare against the threshold
+ * @param threshold Threshold value for the comparison
+ * @param component Index of the property component to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
+ * particles with property component < threshold
+ */
+template <typename T, typename VALUE>
+inline std::shared_ptr<MarkingStrategy>
+make_less_than_marker(NP::Sym<T> property, VALUE threshold, int component = 0) {
+
+  return make_comparison_marker<util_functors::LessThan>("less_than:", property,
+                                                         threshold, component);
+}
+
+/**
+ * @brief Construct a marking strategy selecting particles whose property
+ * component is less than or equal to a threshold value.
+ *
+ * @tparam T Particle property value type, e.g. REAL or INT
+ * @tparam VALUE Type of the threshold value
+ * @param property Particle property to compare against the threshold
+ * @param threshold Threshold value for the comparison
+ * @param component Index of the property component to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
+ * particles with property component <= threshold
+ */
+template <typename T, typename VALUE>
+inline std::shared_ptr<MarkingStrategy>
+make_less_than_or_equal_marker(NP::Sym<T> property, VALUE threshold,
+                               int component = 0) {
+
+  return make_comparison_marker<util_functors::LessThanOrEqualTo>(
+      "less_than_or_equal:", property, threshold, component);
+}
+
+/**
+ * @brief Construct a marking strategy selecting particles whose property
+ * component is strictly greater than a threshold value.
+ *
+ * @tparam T Particle property value type, e.g. REAL or INT
+ * @tparam VALUE Type of the threshold value
+ * @param property Particle property to compare against the threshold
+ * @param threshold Threshold value for the comparison
+ * @param component Index of the property component to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
+ * particles with property component > threshold
+ */
+template <typename T, typename VALUE>
+inline std::shared_ptr<MarkingStrategy>
+make_greater_than_marker(NP::Sym<T> property, VALUE threshold,
+                         int component = 0) {
+
+  return make_comparison_marker<util_functors::GreaterThan>(
+      "greater_than:", property, threshold, component);
+}
+
+/**
+ * @brief Construct a marking strategy selecting particles whose property
+ * component is greater than or equal to a threshold value.
+ *
+ * @tparam T Particle property value type, e.g. REAL or INT
+ * @tparam VALUE Type of the threshold value
+ * @param property Particle property to compare against the threshold
+ * @param threshold Threshold value for the comparison
+ * @param component Index of the property component to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
+ * particles with property component >= threshold
+ */
+template <typename T, typename VALUE>
+inline std::shared_ptr<MarkingStrategy>
+make_greater_than_or_equal_marker(NP::Sym<T> property, VALUE threshold,
+                                  int component = 0) {
+
+  return make_comparison_marker<util_functors::GreaterThanOrEqualTo>(
+      "greater_than_or_equal:", property, threshold, component);
+}
+
+/**
+ * @brief Construct a marking strategy selecting particles whose property
+ * component is exactly equal to a value.
+ *
+ * @tparam T Particle property value type, e.g. REAL or INT
+ * @tparam VALUE Type of the comparison value
+ * @param property Particle property to compare against the value
+ * @param value Value for the comparison
+ * @param component Index of the property component to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
+ * particles with property component == value
+ */
+template <typename T, typename VALUE>
+inline std::shared_ptr<MarkingStrategy>
+make_equal_to_marker(NP::Sym<T> property, VALUE value, int component = 0) {
+
+  return make_comparison_marker<util_functors::EqualTo>("equal_to:", property,
+                                                        value, component);
+}
+
+/**
+ * @brief Construct a marking strategy selecting particles whose property
+ * component is not equal to a value.
+ *
+ * @tparam T Particle property value type, e.g. REAL or INT
+ * @tparam VALUE Type of the comparison value
+ * @param property Particle property to compare against the value
+ * @param value Value for the comparison
+ * @param component Index of the property component to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
+ * particles with property component != value
+ */
+template <typename T, typename VALUE>
+inline std::shared_ptr<MarkingStrategy>
+make_not_equal_to_marker(NP::Sym<T> property, VALUE value, int component = 0) {
+
+  return make_comparison_marker<util_functors::NotEqualTo>(
+      "not_equal_to:", property, value, component);
+}
 
 } // namespace VANTAGE::Reactions
 
