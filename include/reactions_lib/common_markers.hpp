@@ -92,45 +92,36 @@ bool panicked(NP::ParticleSubGroupSharedPtr particle_group,
               const PropertiesMap properties_map = PropertiesMap());
 
 /**
- * @brief Trait detecting whether a type is a particle property symbol, i.e.
- * an instantiation of NP::Sym. Used by the comparison marker factories below
- * to distinguish scalar operands from property operands.
+ * @brief Trait detecting whether a type is an instantiation of NP::Sym.
  *
  * @tparam TYPE The type to test
  */
-template <typename TYPE>
-struct is_particle_property : std::false_type {};
+template <typename TYPE> struct is_particle_property : std::false_type {};
 
 /**
  * @brief Specialisation: NP::Sym<VALUE> types are particle properties.
- *
- * @tparam VALUE Particle property value type
  */
 template <typename VALUE>
 struct is_particle_property<NP::Sym<VALUE>> : std::true_type {};
 
 /**
- * @brief Construct a marking strategy that selects particles according to a
- * comparison between one component of a particle property and either a scalar
- * value or the corresponding component of another particle property.
+ * @brief Construct a marking strategy selecting particles for which a
+ * comparison holds between a property component and either a scalar value
+ * or the corresponding component of another property.
  *
- * This is the generic form; the named comparison factories below (such as
- * make_less_than_marker) wrap it with the corresponding comparison functor
- * from util_functors.
+ * The named factories below wrap this with a util_functors functor.
  *
- * @tparam FUNCTOR Stateless comparison functor taking (value, operand) and
- * returning bool, e.g. util_functors::LessThan
+ * @tparam FUNCTOR Stateless comparison functor, e.g. util_functors::LessThan
  * @tparam T Particle property value type, e.g. REAL or INT
- * @tparam OPERAND Type of the comparison operand: a scalar value, or a
- * particle property (NP::Sym)
- * @param base_name Prefix for the strategy's profiling name, e.g. "less_than:"
- * @param property Particle property to compare against the operand
- * @param operand Scalar value, or particle property (NP::Sym), to compare
- * against; in the latter case the component index applies to both properties
- * and the property name is appended to the profiling name
- * @param component Index of the property component to compare (default 0)
- * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
- * particles for which the comparison holds
+ * @tparam OPERAND Operand type: scalar value, or particle property (NP::Sym)
+ * @param base_name Profiling name prefix, e.g. "less_than:"
+ * @param property Property to compare
+ * @param operand Scalar value, or property (NP::Sym), to compare against; for
+ * a property operand the component index applies to both and the operand name
+ * is appended to the profiling name
+ * @param component Component index to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy> Selecting the particles for which
+ * the comparison holds
  */
 template <typename FUNCTOR, typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
@@ -165,14 +156,11 @@ make_comparison_marker(const std::string &base_name, NP::Sym<T> property,
  * component.
  *
  * @tparam T Particle property value type, e.g. REAL or INT
- * @tparam OPERAND Type of the comparison operand: a scalar value, or a
- * particle property (NP::Sym)
- * @param property Particle property to compare against the operand
- * @param operand Scalar value, or particle property (NP::Sym), to compare
- * against
- * @param component Index of the property component to compare (default 0)
- * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
- * particles with property component < operand
+ * @tparam OPERAND Operand type: scalar value, or particle property (NP::Sym)
+ * @param property Property to compare
+ * @param operand Scalar value, or particle property (NP::Sym)
+ * @param component Component index to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy>
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
@@ -188,14 +176,11 @@ make_less_than_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
  * component.
  *
  * @tparam T Particle property value type, e.g. REAL or INT
- * @tparam OPERAND Type of the comparison operand: a scalar value, or a
- * particle property (NP::Sym)
- * @param property Particle property to compare against the operand
- * @param operand Scalar value, or particle property (NP::Sym), to compare
- * against
- * @param component Index of the property component to compare (default 0)
- * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
- * particles with property component <= operand
+ * @tparam OPERAND Operand type: scalar value, or particle property (NP::Sym)
+ * @param property Property to compare
+ * @param operand Scalar value, or particle property (NP::Sym)
+ * @param component Component index to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy>
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
@@ -212,14 +197,11 @@ make_less_than_or_equal_marker(NP::Sym<T> property, OPERAND operand,
  * component.
  *
  * @tparam T Particle property value type, e.g. REAL or INT
- * @tparam OPERAND Type of the comparison operand: a scalar value, or a
- * particle property (NP::Sym)
- * @param property Particle property to compare against the operand
- * @param operand Scalar value, or particle property (NP::Sym), to compare
- * against
- * @param component Index of the property component to compare (default 0)
- * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
- * particles with property component > operand
+ * @tparam OPERAND Operand type: scalar value, or particle property (NP::Sym)
+ * @param property Property to compare
+ * @param operand Scalar value, or particle property (NP::Sym)
+ * @param component Component index to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy>
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
@@ -236,14 +218,11 @@ make_greater_than_marker(NP::Sym<T> property, OPERAND operand,
  * component.
  *
  * @tparam T Particle property value type, e.g. REAL or INT
- * @tparam OPERAND Type of the comparison operand: a scalar value, or a
- * particle property (NP::Sym)
- * @param property Particle property to compare against the operand
- * @param operand Scalar value, or particle property (NP::Sym), to compare
- * against
- * @param component Index of the property component to compare (default 0)
- * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
- * particles with property component >= operand
+ * @tparam OPERAND Operand type: scalar value, or particle property (NP::Sym)
+ * @param property Property to compare
+ * @param operand Scalar value, or particle property (NP::Sym)
+ * @param component Component index to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy>
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
@@ -260,14 +239,11 @@ make_greater_than_or_equal_marker(NP::Sym<T> property, OPERAND operand,
  * component.
  *
  * @tparam T Particle property value type, e.g. REAL or INT
- * @tparam OPERAND Type of the comparison operand: a scalar value, or a
- * particle property (NP::Sym)
- * @param property Particle property to compare against the operand
- * @param operand Scalar value, or particle property (NP::Sym), to compare
- * against
- * @param component Index of the property component to compare (default 0)
- * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
- * particles with property component == operand
+ * @tparam OPERAND Operand type: scalar value, or particle property (NP::Sym)
+ * @param property Property to compare
+ * @param operand Scalar value, or particle property (NP::Sym)
+ * @param component Component index to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy>
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
@@ -282,14 +258,11 @@ make_equal_to_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
  * component is not equal to a scalar value or another property's component.
  *
  * @tparam T Particle property value type, e.g. REAL or INT
- * @tparam OPERAND Type of the comparison operand: a scalar value, or a
- * particle property (NP::Sym)
- * @param property Particle property to compare against the operand
- * @param operand Scalar value, or particle property (NP::Sym), to compare
- * against
- * @param component Index of the property component to compare (default 0)
- * @return std::shared_ptr<MarkingStrategy> Marking strategy selecting the
- * particles with property component != operand
+ * @tparam OPERAND Operand type: scalar value, or particle property (NP::Sym)
+ * @param property Property to compare
+ * @param operand Scalar value, or particle property (NP::Sym)
+ * @param component Component index to compare (default 0)
+ * @return std::shared_ptr<MarkingStrategy>
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
