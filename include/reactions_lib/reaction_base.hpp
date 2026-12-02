@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include <type_traits>
+#include <utility>
 
 #include <vector>
 
@@ -199,25 +200,22 @@ struct LinearReactionBaseImpl : public AbstractReaction {
                          ReactionKernels reaction_kernels,
                          const PropertiesMap properties_map = PropertiesMap())
       : AbstractReaction(sycl_target, properties_map), in_state(in_state),
-        out_states(out_states), reaction_data(reaction_data),
-        reaction_kernels(reaction_kernels) {
-    auto reaction_data_buffer = this->reaction_data;
-    auto reaction_kernel_buffer = this->reaction_kernels;
-
+        out_states(out_states), reaction_data(std::move(reaction_data)),
+        reaction_kernels(std::move(reaction_kernels)) {
     this->calculate_rates_int_syms =
-        reaction_data_buffer.get_arg_pack().required_int_props.to_sym_vector();
+        this->reaction_data.get_arg_pack().required_int_props.to_sym_vector();
 
     this->calculate_rates_real_syms =
-        reaction_data_buffer.get_arg_pack().required_real_props.to_sym_vector();
+        this->reaction_data.get_arg_pack().required_real_props.to_sym_vector();
 
-    this->apply_int_syms = reaction_kernel_buffer.get_arg_pack()
+    this->apply_int_syms = this->reaction_kernels.get_arg_pack()
                                .required_int_props.to_sym_vector();
 
-    this->apply_real_syms = reaction_kernel_buffer.get_arg_pack()
+    this->apply_real_syms = this->reaction_kernels.get_arg_pack()
                                 .required_real_props.to_sym_vector();
 
     auto descendant_matrix_spec =
-        reaction_kernel_buffer.get_descendant_matrix_spec();
+        this->reaction_kernels.get_descendant_matrix_spec();
 
     this->descendant_particles = std::make_shared<NP::DescendantProducts>(
         this->get_sycl_target(), descendant_matrix_spec,
@@ -596,9 +594,9 @@ struct LinearReactionBase
                      const PropertiesMap properties_map = PropertiesMap())
       : LinearReactionBaseImpl<num_products_per_parent, ReactionData,
                                ReactionKernels>(
-            sycl_target, in_state, out_states, reaction_data, reaction_kernels,
-            properties_map),
-        data_calculator(data_calculator) {
+            sycl_target, in_state, out_states, std::move(reaction_data),
+            std::move(reaction_kernels), properties_map),
+        data_calculator(std::move(data_calculator)) {
     static_assert(std::is_base_of_v<AbstractDataCalculator, DataCalc>,
                   "Template parameter DataCalc is not derived from "
                   "AbstractDataCalculator...");
@@ -640,8 +638,9 @@ struct LinearReactionBase
                      ReactionData reaction_data,
                      ReactionKernels reaction_kernels,
                      const PropertiesMap properties_map = PropertiesMap())
-      : LinearReactionBase(sycl_target, in_state, out_states, reaction_data,
-                           reaction_kernels, DataCalc(), properties_map) {}
+      : LinearReactionBase(
+            sycl_target, in_state, out_states, std::move(reaction_data),
+            std::move(reaction_kernels), DataCalc(), properties_map) {}
 
   /**
    * @brief Function to fill pre_req_data

@@ -10,6 +10,7 @@
 #include <array>
 #include <cstring>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace VANTAGE::Reactions {
@@ -96,8 +97,10 @@ struct SWPMReactionImpl : AbstractPairReaction {
                    std::array<int, num_products> products,
                    ReactionData reaction_data, ReactionKernels reaction_kernels,
                    const PropertiesMap properties_map = PropertiesMap())
-      : reactants(reactants), products(products), reaction_data(reaction_data),
-        reaction_kernels(reaction_kernels), sycl_target_stored(sycl_target),
+      : reactants(reactants), products(products),
+        reaction_data(std::move(reaction_data)),
+        reaction_kernels(std::move(reaction_kernels)),
+        sycl_target_stored(sycl_target),
         device_rate_buffer(
             std::make_shared<NP::LocalArray<REAL>>(sycl_target, 0, 0.0)),
         pre_req_data(
@@ -122,50 +125,45 @@ struct SWPMReactionImpl : AbstractPairReaction {
         "Template parameter ReactionData is not derived from "
         "CSPairData...");
 
-    auto reaction_data_buffer = this->reaction_data;
-    auto reaction_kernel_buffer = this->reaction_kernels;
-
     this->calculate_rates_int_syms_a =
-        reaction_data_buffer.get_arg_pack()
-            .required_int_props_a.to_sym_vector();
+        this->reaction_data.get_arg_pack().required_int_props_a.to_sym_vector();
 
     this->calculate_rates_real_syms_a =
-        reaction_data_buffer.get_arg_pack()
+        this->reaction_data.get_arg_pack()
             .required_real_props_a.to_sym_vector();
 
     this->calculate_rates_int_syms_b =
-        reaction_data_buffer.get_arg_pack()
-            .required_int_props_b.to_sym_vector();
+        this->reaction_data.get_arg_pack().required_int_props_b.to_sym_vector();
 
     this->calculate_rates_real_syms_b =
-        reaction_data_buffer.get_arg_pack()
+        this->reaction_data.get_arg_pack()
             .required_real_props_b.to_sym_vector();
 
-    this->apply_int_syms_a = reaction_kernel_buffer.get_arg_pack()
+    this->apply_int_syms_a = this->reaction_kernels.get_arg_pack()
                                  .required_int_props_a.to_sym_vector();
 
-    this->apply_real_syms_a = reaction_kernel_buffer.get_arg_pack()
+    this->apply_real_syms_a = this->reaction_kernels.get_arg_pack()
                                   .required_real_props_a.to_sym_vector();
 
-    this->apply_int_syms_b = reaction_kernel_buffer.get_arg_pack()
+    this->apply_int_syms_b = this->reaction_kernels.get_arg_pack()
                                  .required_int_props_b.to_sym_vector();
 
-    this->apply_real_syms_b = reaction_kernel_buffer.get_arg_pack()
+    this->apply_real_syms_b = this->reaction_kernels.get_arg_pack()
                                   .required_real_props_b.to_sym_vector();
 
     auto descendant_matrix_spec_a =
-        reaction_kernel_buffer.get_descendant_matrix_spec_a();
+        this->reaction_kernels.get_descendant_matrix_spec_a();
 
     auto descendant_matrix_spec_b =
-        reaction_kernel_buffer.get_descendant_matrix_spec_b();
+        this->reaction_kernels.get_descendant_matrix_spec_b();
 
     this->descendant_particles_a = std::make_shared<NP::DescendantProducts>(
         this->get_sycl_target(), descendant_matrix_spec_a,
-        reaction_kernel_buffer.get_num_products_a());
+        this->reaction_kernels.get_num_products_a());
 
     this->descendant_particles_b = std::make_shared<NP::DescendantProducts>(
         this->get_sycl_target(), descendant_matrix_spec_b,
-        reaction_kernel_buffer.get_num_products_b());
+        this->reaction_kernels.get_num_products_b());
   }
 
   virtual ~SWPMReactionImpl() = default;
@@ -410,9 +408,9 @@ struct SWPMReaction
                DataCalc data_calculator,
                const PropertiesMap properties_map = PropertiesMap())
       : SWPMReactionImpl<num_products, ReactionData, ReactionKernels>(
-            sycl_target, reactants, products, reaction_data, reaction_kernels,
-            properties_map),
-        data_calculator(data_calculator) {
+            sycl_target, reactants, products, std::move(reaction_data),
+            std::move(reaction_kernels), properties_map),
+        data_calculator(std::move(data_calculator)) {
 
     static_assert(std::is_base_of_v<AbstractPairDataCalculator, DataCalc>,
                   "Template parameter DataCalc is not derived from "
@@ -457,8 +455,8 @@ struct SWPMReaction
                std::array<int, num_products> products,
                ReactionData reaction_data, ReactionKernels reaction_kernels,
                const PropertiesMap properties_map = PropertiesMap())
-      : SWPMReaction(sycl_target, reactants, products, reaction_data,
-                     reaction_kernels, DataCalc(), properties_map) {}
+      : SWPMReaction(sycl_target, reactants, products, std::move(reaction_data),
+                     std::move(reaction_kernels), DataCalc(), properties_map) {}
 
   virtual ~SWPMReaction() = default;
 
