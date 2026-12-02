@@ -1,6 +1,7 @@
 #ifndef REACTIONS_UTILS_H
 #define REACTIONS_UTILS_H
 #include "reactions/neso_particles_namespace_alias.hpp"
+#include "reactions/neso_test_assert.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstddef>
@@ -367,6 +368,21 @@ void validate_required_kernel_components(
                  std::to_string(RequiredComponents) +
                  ", provided: " + available_components);
 }
+
+/**
+ * @brief Select the target reaction buffer capacity using a 2x growth / 4x
+ * shrink hysteresis policy capped at `max_size`.
+ *
+ * Asserts that `requested_size <= max_size` and guarantees the returned
+ * capacity lies in `[requested_size, max_size]`.
+ *
+ * @param current_size Current allocated buffer capacity.
+ * @param requested_size Number of elements required for the current block.
+ * @param max_size Maximum allowed buffer capacity.
+ * @return Target buffer capacity (`current_size` if no resize is required).
+ */
+size_t select_reaction_buffer_capacity(size_t current_size,
+                                       size_t requested_size, size_t max_size);
 
 } // namespace VANTAGE::Reactions::utils
 #endif

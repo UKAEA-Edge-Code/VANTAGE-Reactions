@@ -281,6 +281,12 @@ int main() {
       &TransformationWrapper::transform<NP::ParticleSubGroup>;
   (void)tw5;
 
+  // --- Reaction buffer capacity helper -------------------------------------
+  if (utils::select_reaction_buffer_capacity(0, 64, 256) != 128) {
+    std::cerr << "consumer_smoke: select_reaction_buffer_capacity failed\n";
+    return 1;
+  }
+
   std::cout << "consumer_smoke: linked against libVANTAGE-Reactions.so OK\n";
   return 0;
 }
