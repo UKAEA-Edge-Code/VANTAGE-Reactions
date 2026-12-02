@@ -239,20 +239,23 @@ struct LinearReactionBaseImpl : public AbstractReaction {
    */
   void calculate_rates_v(NP::ParticleSubGroupSharedPtr particle_sub_group,
                          INT cell_idx_start, INT cell_idx_end) override {
-    auto reaction_data_on_device = this->reaction_data.get_on_device_obj();
-
+    NESOASSERT(particle_sub_group != nullptr,
+               "particle_sub_group passed to calculate_rates_v must not be "
+               "null.");
     auto sycl_target_stored = this->get_sycl_target();
-    this->blockwise_flush_buffer(particle_sub_group, cell_idx_start,
-                                 cell_idx_end);
-    auto device_rate_buffer = this->get_device_rate_buffer();
-    auto device_weight_buffer = this->get_device_weight_buffer();
-
     // The ->get_particle_group() is temporary since NP::ParticleSubGroup
     // doesn't have a sycl_target member
     NESOASSERT(particle_sub_group->get_particle_group()->sycl_target ==
                    sycl_target_stored,
                "sycl_target assigned to particle_group is not the same as "
                "the sycl_target passed to Reaction object...");
+
+    auto reaction_data_on_device = this->reaction_data.get_on_device_obj();
+
+    this->blockwise_flush_buffer(particle_sub_group, cell_idx_start,
+                                 cell_idx_end);
+    auto device_rate_buffer = this->get_device_rate_buffer();
+    auto device_weight_buffer = this->get_device_weight_buffer();
 
     constexpr auto data_dim = REACTION_DATA_T::get_dim();
 
@@ -319,19 +322,27 @@ struct LinearReactionBaseImpl : public AbstractReaction {
                INT cell_idx_start, INT cell_idx_end, double dt,
                NP::ParticleGroupSharedPtr child_group,
                bool full_weight = false) override {
+    NESOASSERT(particle_sub_group != nullptr,
+               "particle_sub_group passed to apply_v must not be null.");
+    NESOASSERT(child_group != nullptr,
+               "child_group passed to apply_v must not be null.");
     auto sycl_target_stored = this->get_sycl_target();
-    auto device_rate_buffer = this->get_device_rate_buffer();
-    auto device_weight_buffer = this->get_device_weight_buffer();
-
-    auto reaction_kernel_on_device = this->reaction_kernels.get_on_device_obj();
-
-    std::array<INT, num_products_per_parent> out_states_arr = this->out_states;
     // The ->get_particle_group() is temporary since NP::ParticleSubGroup
     // doesn't have a sycl_target member
     NESOASSERT(particle_sub_group->get_particle_group()->sycl_target ==
                    sycl_target_stored,
                "sycl_target assigned to particle_group is not the same as "
                "the sycl_target passed to Reaction object...");
+    NESOASSERT(child_group->sycl_target == sycl_target_stored,
+               "sycl_target assigned to child_group is not the same as "
+               "the sycl_target passed to Reaction object...");
+
+    auto device_rate_buffer = this->get_device_rate_buffer();
+    auto device_weight_buffer = this->get_device_weight_buffer();
+
+    auto reaction_kernel_on_device = this->reaction_kernels.get_on_device_obj();
+
+    std::array<INT, num_products_per_parent> out_states_arr = this->out_states;
     this->blockwise_flush_pre_req_data(particle_sub_group, cell_idx_start,
                                        cell_idx_end);
 
