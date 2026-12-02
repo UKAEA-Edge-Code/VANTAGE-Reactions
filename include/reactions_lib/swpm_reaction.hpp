@@ -186,16 +186,20 @@ public:
   void
   calculate_rates_v(NP::CellwisePairListAbsolute<TARGET, PAIR_LIST> &pair_list,
                     INT cell_idx_start, INT cell_idx_end) {
+    NESOASSERT(pair_list.A != nullptr && pair_list.B != nullptr &&
+                   pair_list.pair_list != nullptr,
+               "pair_list groups and underlying pair_list must not be null.");
+    NESOASSERT(pair_list.A->sycl_target == sycl_target_stored &&
+                   pair_list.B->sycl_target == sycl_target_stored,
+               "sycl_target assigned to particle_group is not the same as "
+               "the sycl_target passed to Reaction object...");
 
     auto reaction_data_on_device = this->reaction_data.get_on_device_obj();
 
     INT npart_block =
         pair_list.pair_list->get_num_pairs_range(cell_idx_start, cell_idx_end);
-    this->adaptive_flush_buffer(npart_block);
-
-    NESOASSERT(pair_list.A->sycl_target == sycl_target_stored,
-               "sycl_target assigned to particle_group is not the same as "
-               "the sycl_target passed to Reaction object...");
+    NESOASSERT(npart_block >= 0, "Block pair count must be non-negative.");
+    this->adaptive_flush_buffer(static_cast<size_t>(npart_block));
 
     auto calc_rate_loop = NP::particle_pair_loop(
         "pair_data_calc_loop", pair_list,
@@ -481,17 +485,26 @@ public:
   void apply_v(NP::CellwisePairListAbsolute<TARGET, PAIR_LIST> &pair_list,
                INT cell_idx_start, INT cell_idx_end, double dt,
                NP::ParticleGroupSharedPtr child_group) {
+    NESOASSERT(pair_list.A != nullptr && pair_list.B != nullptr &&
+                   pair_list.pair_list != nullptr,
+               "pair_list groups and underlying pair_list must not be null.");
+    NESOASSERT(child_group != nullptr,
+               "child_group passed to apply_v must not be null.");
+    NESOASSERT(pair_list.A->sycl_target == this->sycl_target_stored &&
+                   pair_list.B->sycl_target == this->sycl_target_stored,
+               "sycl_target assigned to particle_group is not the same as "
+               "the sycl_target passed to Reaction object...");
+    NESOASSERT(child_group->sycl_target == this->sycl_target_stored,
+               "sycl_target assigned to child_group is not the same as "
+               "the sycl_target passed to Reaction object...");
 
     auto reaction_kernel_on_device = this->reaction_kernels.get_on_device_obj();
 
     std::array<int, num_products> products = this->products;
-    NESOASSERT(pair_list.A->sycl_target == this->sycl_target_stored,
-               "sycl_target assigned to particle_group is not the same as "
-               "the sycl_target passed to Reaction object...");
-
     INT npart_block =
         pair_list.pair_list->get_num_pairs_range(cell_idx_start, cell_idx_end);
-    this->adaptive_flush_pre_req_data(npart_block);
+    NESOASSERT(npart_block >= 0, "Block pair count must be non-negative.");
+    this->adaptive_flush_pre_req_data(static_cast<size_t>(npart_block));
 
     this->data_calculator.fill_buffer(this->pre_req_data, pair_list,
                                       cell_idx_start, cell_idx_end);
