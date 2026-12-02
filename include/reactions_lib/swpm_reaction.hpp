@@ -10,6 +10,7 @@
 #include <array>
 #include <cstring>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace VANTAGE::Reactions {
@@ -63,7 +64,8 @@ template <int num_products, typename REACTION_DATA_T,
           typename REACTION_KERNELS_T>
 struct SWPMReactionImpl : AbstractPairReaction {
   static_assert(
-      is_loop_reaction_data<REACTION_DATA_T, PairReactionDataArgumentPack>::value,
+      is_loop_reaction_data<REACTION_DATA_T,
+                            PairReactionDataArgumentPack>::value,
       "SWPM reaction rates require zero-input AbstractReactionData with "
       "PairReactionDataArgumentPack and std::array<REAL, DIM> output.");
   static_assert(REACTION_DATA_T::DIM == 1,
@@ -92,13 +94,16 @@ struct SWPMReactionImpl : AbstractPairReaction {
    * @param properties_map (Optional) A PropertiesMap object used
    * when remapping property names (tot_reaction_rate,weight_change)
    */
-  SWPMReactionImpl(
-      NP::SYCLTargetSharedPtr sycl_target, std::array<INT, 2> reactants,
-      std::array<INT, num_products> products, REACTION_DATA_T reaction_data,
-      REACTION_KERNELS_T reaction_kernels,
-      const PropertiesMap properties_map = PropertiesMap())
-      : reactants(reactants), products(products), reaction_data(reaction_data),
-        reaction_kernels(reaction_kernels), sycl_target_stored(sycl_target),
+  SWPMReactionImpl(NP::SYCLTargetSharedPtr sycl_target,
+                   std::array<INT, 2> reactants,
+                   std::array<INT, num_products> products,
+                   REACTION_DATA_T reaction_data,
+                   REACTION_KERNELS_T reaction_kernels,
+                   const PropertiesMap properties_map = PropertiesMap())
+      : reactants(reactants), products(products),
+        reaction_data(std::move(reaction_data)),
+        reaction_kernels(std::move(reaction_kernels)),
+        sycl_target_stored(sycl_target),
         device_rate_buffer(
             std::make_shared<NP::LocalArray<REAL>>(sycl_target, 0, 0.0)),
         pre_req_data(
@@ -123,50 +128,45 @@ struct SWPMReactionImpl : AbstractPairReaction {
                   "Template parameter REACTION_DATA_T is not derived from "
                   "CSPairData...");
 
-    auto reaction_data_buffer = this->reaction_data;
-    auto reaction_kernel_buffer = this->reaction_kernels;
-
     this->calculate_rates_int_syms_a =
-        reaction_data_buffer.get_arg_pack()
-            .required_int_props_a.to_sym_vector();
+        this->reaction_data.get_arg_pack().required_int_props_a.to_sym_vector();
 
     this->calculate_rates_real_syms_a =
-        reaction_data_buffer.get_arg_pack()
+        this->reaction_data.get_arg_pack()
             .required_real_props_a.to_sym_vector();
 
     this->calculate_rates_int_syms_b =
-        reaction_data_buffer.get_arg_pack()
-            .required_int_props_b.to_sym_vector();
+        this->reaction_data.get_arg_pack().required_int_props_b.to_sym_vector();
 
     this->calculate_rates_real_syms_b =
-        reaction_data_buffer.get_arg_pack()
+        this->reaction_data.get_arg_pack()
             .required_real_props_b.to_sym_vector();
 
-    this->apply_int_syms_a = reaction_kernel_buffer.get_arg_pack()
+    this->apply_int_syms_a = this->reaction_kernels.get_arg_pack()
                                  .required_int_props_a.to_sym_vector();
 
-    this->apply_real_syms_a = reaction_kernel_buffer.get_arg_pack()
+    this->apply_real_syms_a = this->reaction_kernels.get_arg_pack()
                                   .required_real_props_a.to_sym_vector();
 
-    this->apply_int_syms_b = reaction_kernel_buffer.get_arg_pack()
+    this->apply_int_syms_b = this->reaction_kernels.get_arg_pack()
                                  .required_int_props_b.to_sym_vector();
 
-    this->apply_real_syms_b = reaction_kernel_buffer.get_arg_pack()
+    this->apply_real_syms_b = this->reaction_kernels.get_arg_pack()
                                   .required_real_props_b.to_sym_vector();
 
     auto descendant_matrix_spec_a =
-        reaction_kernel_buffer.get_descendant_matrix_spec_a();
+        this->reaction_kernels.get_descendant_matrix_spec_a();
 
     auto descendant_matrix_spec_b =
-        reaction_kernel_buffer.get_descendant_matrix_spec_b();
+        this->reaction_kernels.get_descendant_matrix_spec_b();
 
     this->descendant_particles_a = std::make_shared<NP::DescendantProducts>(
         this->get_sycl_target(), descendant_matrix_spec_a,
-        reaction_kernel_buffer.get_num_products_a());
+        this->reaction_kernels.get_num_products_a());
 
     this->descendant_particles_b = std::make_shared<NP::DescendantProducts>(
         this->get_sycl_target(), descendant_matrix_spec_b,
-        reaction_kernel_buffer.get_num_products_b());
+        this->reaction_kernels.get_num_products_b());
   }
 
   virtual ~SWPMReactionImpl() = default;
@@ -405,15 +405,16 @@ struct SWPMReaction
    * @param properties_map (Optional) A PropertiesMap object used
    * when remapping property names (tot_reaction_rate,weight_change)
    */
-  SWPMReaction(
-      NP::SYCLTargetSharedPtr sycl_target, std::array<INT, 2> reactants,
-      std::array<INT, num_products> products, REACTION_DATA_T reaction_data,
-      REACTION_KERNELS_T reaction_kernels, DATA_CALC_T data_calculator,
-      const PropertiesMap properties_map = PropertiesMap())
+  SWPMReaction(NP::SYCLTargetSharedPtr sycl_target,
+               std::array<INT, 2> reactants,
+               std::array<INT, num_products> products,
+               REACTION_DATA_T reaction_data,
+               REACTION_KERNELS_T reaction_kernels, DATA_CALC_T data_calculator,
+               const PropertiesMap properties_map = PropertiesMap())
       : SWPMReactionImpl<num_products, REACTION_DATA_T, REACTION_KERNELS_T>(
-            sycl_target, reactants, products, reaction_data, reaction_kernels,
-            properties_map),
-        data_calculator(data_calculator) {
+            sycl_target, reactants, products, std::move(reaction_data),
+            std::move(reaction_kernels), properties_map),
+        data_calculator(std::move(data_calculator)) {
 
     static_assert(std::is_base_of_v<AbstractPairDataCalculator, DATA_CALC_T>,
                   "Template parameter DATA_CALC_T is not derived from "
@@ -453,13 +454,15 @@ struct SWPMReaction
    */
   template <typename U = DATA_CALC_T,
             std::enable_if_t<std::is_default_constructible_v<U>, int> = 0>
-  SWPMReaction(
-      NP::SYCLTargetSharedPtr sycl_target, std::array<INT, 2> reactants,
-      std::array<INT, num_products> products, REACTION_DATA_T reaction_data,
-      REACTION_KERNELS_T reaction_kernels,
-      const PropertiesMap properties_map = PropertiesMap())
-      : SWPMReaction(sycl_target, reactants, products, reaction_data,
-                     reaction_kernels, DATA_CALC_T(), properties_map) {}
+  SWPMReaction(NP::SYCLTargetSharedPtr sycl_target,
+               std::array<INT, 2> reactants,
+               std::array<INT, num_products> products,
+               REACTION_DATA_T reaction_data,
+               REACTION_KERNELS_T reaction_kernels,
+               const PropertiesMap properties_map = PropertiesMap())
+      : SWPMReaction(sycl_target, reactants, products, std::move(reaction_data),
+                     std::move(reaction_kernels), DATA_CALC_T(),
+                     properties_map) {}
 
   virtual ~SWPMReaction() = default;
 
