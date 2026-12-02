@@ -1,8 +1,37 @@
 #include "../include/mock_particle_group.hpp"
 #include "../include/mock_reactions.hpp"
 #include "../include/test_common.hpp"
+#include <limits>
 
 using namespace VANTAGE::Reactions;
+
+TEST(LinearReactionBase, select_reaction_buffer_capacity) {
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(0u, 0u, 256u), 0u);
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(0u, 100u, 256u), 200u);
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(200u, 140u, 256u), 200u);
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(200u, 50u, 256u), 200u);
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(200u, 49u, 256u), 98u);
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(100u, 128u, 256u), 256u);
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(100u, 129u, 256u), 256u);
+
+  // Lowered max_size below current_size: shrink and stay paths must stay <=
+  // max_size.
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(1000u, 150u, 200u), 200u);
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(400u, 150u, 200u), 200u);
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(100u, 0u, 0u), 0u);
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(2u, 0u, 0u), 0u);
+
+  const size_t max_sz = std::numeric_limits<size_t>::max();
+  EXPECT_EQ(utils::select_reaction_buffer_capacity(0u, max_sz / 2 + 1u, max_sz),
+            max_sz);
+
+  if (std::getenv("TEST_NESOASSERT") != nullptr) {
+    EXPECT_THROW(utils::select_reaction_buffer_capacity(100u, 257u, 256u),
+                 std::logic_error);
+    EXPECT_THROW(utils::select_reaction_buffer_capacity(1000u, 250u, 200u),
+                 std::logic_error);
+  }
+}
 
 TEST(LinearReactionBase, device_rate_buffer_reallocation) {
   auto particle_group = create_test_particle_group(1600);

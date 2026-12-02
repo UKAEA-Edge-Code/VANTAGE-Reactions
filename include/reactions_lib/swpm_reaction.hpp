@@ -5,6 +5,8 @@
 #include "pair_reaction_kernels.hpp"
 #include "profiling_base.hpp"
 #include "reactions/neso_particles_namespace_alias.hpp"
+#include "reactions/neso_test_assert.hpp"
+#include "utils.hpp"
 #include <array>
 #include <cstring>
 #include <type_traits>
@@ -265,19 +267,11 @@ public:
    * @param requested_size Requested size of the buffer
    */
   void adaptive_flush_buffer(size_t requested_size) {
-    auto device_rate_buffer_size = this->device_rate_buffer->size;
-
-    if (device_rate_buffer_size < requested_size) {
-      NESOASSERT(requested_size <= this->get_max_buffer_size(),
-                 "Number of particles in cell exceeds the maximum reaction "
-                 "buffer size");
-      if ((requested_size * 2) < this->get_max_buffer_size()) {
-        this->flush_buffer(requested_size * 2);
-      } else {
-        this->flush_buffer(this->get_max_buffer_size());
-      }
-    } else if (requested_size < (device_rate_buffer_size / 4)) {
-      this->flush_buffer((requested_size * 2));
+    const size_t device_rate_buffer_size = this->device_rate_buffer->size;
+    const size_t target_capacity = utils::select_reaction_buffer_capacity(
+        device_rate_buffer_size, requested_size, this->get_max_buffer_size());
+    if (target_capacity != device_rate_buffer_size) {
+      this->flush_buffer(target_capacity);
     }
   }
 
@@ -308,19 +302,11 @@ public:
    * @param requested_size Requested size of the buffer
    */
   void adaptive_flush_pre_req_data(size_t requested_size) {
-    auto shape = this->pre_req_data->index.shape;
-    auto pre_req_buffer_size = shape[0];
-    if (pre_req_buffer_size < requested_size) {
-      NESOASSERT(requested_size <= this->get_max_buffer_size(),
-                 "Requested buffer size exceeds the maximum reaction "
-                 "buffer size");
-      if ((requested_size * 2) < this->get_max_buffer_size()) {
-        this->flush_pre_req_data(requested_size * 2);
-      } else {
-        this->flush_pre_req_data(this->get_max_buffer_size());
-      }
-    } else if (requested_size < (pre_req_buffer_size / 4)) {
-      this->flush_pre_req_data((requested_size * 2));
+    const size_t pre_req_buffer_size = this->pre_req_data->index.shape[0];
+    const size_t target_capacity = utils::select_reaction_buffer_capacity(
+        pre_req_buffer_size, requested_size, this->get_max_buffer_size());
+    if (target_capacity != pre_req_buffer_size) {
+      this->flush_pre_req_data(target_capacity);
     }
   }
 

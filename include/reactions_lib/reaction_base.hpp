@@ -7,6 +7,7 @@
 #include "profiling_base.hpp"
 #include "reaction_data.hpp"
 #include "reaction_kernels.hpp"
+#include "utils.hpp"
 #include <array>
 #include <cstring>
 
@@ -384,7 +385,7 @@ struct LinearReactionBaseImpl : public AbstractReaction {
         NP::Access::read(this->get_total_reaction_rate()));
 
     INT npart_block = 0;
-    for (auto cx = cell_idx_start; cx < cell_idx_end; cx++) {
+    for (INT cx = cell_idx_start; cx < cell_idx_end; cx++) {
       npart_block += particle_sub_group->get_npart_cell(cx);
     }
 
@@ -432,27 +433,23 @@ struct LinearReactionBaseImpl : public AbstractReaction {
    * @param cell_idx_end Loop end index - cell up to which the buffer is flushed
    */
   void blockwise_flush_buffer(NP::ParticleSubGroupSharedPtr particle_sub_group,
-                              int cell_idx_start, int cell_idx_end) {
-    auto device_rate_buffer_size = this->get_device_rate_buffer_size();
+                              INT cell_idx_start, INT cell_idx_end) {
+    NESOASSERT(particle_sub_group != nullptr,
+               "particle_sub_group passed to blockwise_flush_buffer must not "
+               "be null.");
+    const size_t device_rate_buffer_size = this->get_device_rate_buffer_size();
     INT npart_block = 0;
-    for (auto cx = cell_idx_start; cx < cell_idx_end; cx++) {
+    for (INT cx = cell_idx_start; cx < cell_idx_end; cx++) {
       npart_block += particle_sub_group->get_npart_cell(cx);
     }
+    NESOASSERT(npart_block >= 0, "Block particle count must be non-negative.");
 
-    if (device_rate_buffer_size < npart_block) {
-      NESOASSERT(npart_block <= this->get_max_buffer_size(),
-                 "Number of particles in cell exceeds the maximum reaction "
-                 "buffer size");
-      if ((npart_block * 2) < this->get_max_buffer_size()) {
-        this->flush_buffer(npart_block * 2);
-        this->flush_weight_buffer(npart_block * 2);
-      } else {
-        this->flush_buffer(this->get_max_buffer_size());
-        this->flush_weight_buffer(this->get_max_buffer_size());
-      }
-    } else if (npart_block < (device_rate_buffer_size / 4)) {
-      this->flush_buffer((npart_block * 2));
-      this->flush_weight_buffer((npart_block * 2));
+    const size_t target_capacity = utils::select_reaction_buffer_capacity(
+        device_rate_buffer_size, static_cast<size_t>(npart_block),
+        this->get_max_buffer_size());
+    if (target_capacity != device_rate_buffer_size) {
+      this->flush_buffer(target_capacity);
+      this->flush_weight_buffer(target_capacity);
     }
   }
 
@@ -488,24 +485,22 @@ struct LinearReactionBaseImpl : public AbstractReaction {
    */
   void
   blockwise_flush_pre_req_data(NP::ParticleSubGroupSharedPtr particle_sub_group,
-                               int cell_idx_start, int cell_idx_end) {
-    auto shape = this->get_pre_req_data()->index.shape;
-    auto pre_req_buffer_size = shape[0];
+                               INT cell_idx_start, INT cell_idx_end) {
+    NESOASSERT(particle_sub_group != nullptr,
+               "particle_sub_group passed to blockwise_flush_pre_req_data must "
+               "not be null.");
+    const size_t pre_req_buffer_size = this->get_pre_req_data()->index.shape[0];
     INT npart_block = 0;
-    for (auto cx = cell_idx_start; cx < cell_idx_end; cx++) {
+    for (INT cx = cell_idx_start; cx < cell_idx_end; cx++) {
       npart_block += particle_sub_group->get_npart_cell(cx);
     }
-    if (pre_req_buffer_size < npart_block) {
-      NESOASSERT(npart_block <= this->get_max_buffer_size(),
-                 "Number of particles in cell exceeds the maximum reaction "
-                 "buffer size");
-      if ((npart_block * 2) < this->get_max_buffer_size()) {
-        this->flush_pre_req_data(npart_block * 2);
-      } else {
-        this->flush_pre_req_data(this->get_max_buffer_size());
-      }
-    } else if (npart_block < (pre_req_buffer_size / 4)) {
-      this->flush_pre_req_data((npart_block * 2));
+    NESOASSERT(npart_block >= 0, "Block particle count must be non-negative.");
+
+    const size_t target_capacity = utils::select_reaction_buffer_capacity(
+        pre_req_buffer_size, static_cast<size_t>(npart_block),
+        this->get_max_buffer_size());
+    if (target_capacity != pre_req_buffer_size) {
+      this->flush_pre_req_data(target_capacity);
     }
   }
   /**
