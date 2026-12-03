@@ -55,6 +55,7 @@ TEST(ReactionController, single_reaction_multi_apply) {
       ->execute();
 
   for (int icell = 0; icell < cell_count; icell++) {
+    SCOPED_TRACE(::testing::Message() << "icell = " << icell);
     EXPECT_EQ(merged_group->get_npart_cell(icell), 2);
 
     // Result can be out by as much as ULP>10 so EXPECT_DOUBLE_EQ is not
@@ -71,6 +72,7 @@ TEST(ReactionController, single_reaction_multi_apply) {
   reaction_controller.apply(particle_group, 0.01);
 
   for (int icell = 0; icell < cell_count; icell++) {
+    SCOPED_TRACE(::testing::Message() << "icell = " << icell);
     EXPECT_EQ(merged_group->get_npart_cell(icell), 4);
 
     // Result can be out by as much as ULP>10 so EXPECT_DOUBLE_EQ is not

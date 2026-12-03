@@ -68,6 +68,7 @@ TEST(ReactionController, multi_reaction_multiple_products) {
                          NP::Access::read(NP::Sym<INT>("INTERNAL_STATE")));
 
   for (int icell = 0; icell < cell_count; icell++) {
+    SCOPED_TRACE(::testing::Message() << "icell = " << icell);
     EXPECT_EQ(merged_species_1->get_npart_cell(icell), 2);
     EXPECT_EQ(merged_species_2->get_npart_cell(icell), 2);
 
