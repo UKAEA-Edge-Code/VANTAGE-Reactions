@@ -5,34 +5,7 @@
 
 using namespace VANTAGE::Reactions;
 
-struct TestReactionDataOnDevice : public ReactionDataBaseOnDevice<> {
-
-  TestReactionDataOnDevice() = default;
-  TestReactionDataOnDevice(REAL rate) : rate(rate) {};
-
-  std::array<REAL, 1>
-  calc_data(const SingleReactionDataAccessors &accessors,
-            typename ReactionDataBaseOnDevice::RNG_KERNEL_TYPE::KernelType
-                &kernel) const {
-
-    return std::array<REAL, 1>{this->rate};
-  }
-
-private:
-  REAL rate;
-};
-
-struct TestReactionData : public ReactionDataBase<TestReactionDataOnDevice> {
-
-  TestReactionData(REAL rate) : rate(rate) {
-    this->on_device_obj = TestReactionDataOnDevice(rate);
-  }
-
-  void index_on_device_object() {}
-
-private:
-  REAL rate;
-};
+using TestReactionData = FixedRateData;
 
 template <INT num_products_per_parent>
 struct TestReactionKernelsOnDevice
@@ -282,44 +255,8 @@ struct TestReaction
             TestReactionKernels<num_products_per_parent>()) {}
 };
 
-struct TestReactionVarDataOnDevice : public ReactionDataBaseOnDevice<> {
-  TestReactionVarDataOnDevice() = default;
-
-  std::array<REAL, 1>
-  calc_data(const SingleReactionDataAccessors &accessors,
-            typename ReactionDataBaseOnDevice::RNG_KERNEL_TYPE::KernelType
-                &kernel) const {
-
-    return std::array<REAL, 1>{
-        accessors.req_real_props.at(position_ind, accessors.index, 0)};
-  }
-
-public:
-  int position_ind;
-};
-
-struct TestReactionVarData
-    : public ReactionDataBase<TestReactionVarDataOnDevice> {
-  constexpr static auto props = default_properties;
-
-  constexpr static std::array<int, 1> required_simple_real_props = {
-      props.position};
-
-  TestReactionVarData()
-      : ReactionDataBase<TestReactionVarDataOnDevice>(
-            Properties<REAL>(required_simple_real_props, std::vector<Species>{},
-                             std::array<int, 0>{})) {
-    this->on_device_obj = TestReactionVarDataOnDevice();
-
-    this->index_on_device_object();
-  };
-
-  void index_on_device_object() {
-
-    this->on_device_obj->position_ind =
-        this->argument_pack.required_real_props.find_index(
-            this->get_properties_map().at(props.position));
-  };
+struct TestReactionVarData : public ExtractorData<1> {
+  TestReactionVarData() : ExtractorData<1>(NP::Sym<REAL>("POSITION")) {}
 };
 
 struct TestReactionVarKernelsOnDevice : public ReactionKernelsBaseOnDevice<0> {
