@@ -127,7 +127,7 @@ TEST(ReactionController, single_reaction_multi_apply) {
 
     auto valid_reaction = std::make_shared<InspectableReaction>(
         particle_group->sycl_target, std::vector<INT>{0});
-    reaction_controller.add_reaction(valid_reaction);
+    EXPECT_NO_THROW(reaction_controller.add_reaction(valid_reaction));
 
     EXPECT_THROW(reaction_controller.set_cell_block_size(0), std::logic_error);
     EXPECT_THROW(reaction_controller.set_max_particles_per_cell(0),
@@ -136,7 +136,7 @@ TEST(ReactionController, single_reaction_multi_apply) {
     EXPECT_THROW(reaction_controller.set_max_particles_per_cell(
                      std::numeric_limits<size_t>::max()),
                  std::logic_error);
-    reaction_controller.set_max_particles_per_cell(3);
+    EXPECT_NO_THROW(reaction_controller.set_max_particles_per_cell(3));
     EXPECT_EQ(valid_reaction->max_buffer_size(), 6u);
     EXPECT_THROW(reaction_controller.set_cell_block_size(
                      std::numeric_limits<size_t>::max()),
