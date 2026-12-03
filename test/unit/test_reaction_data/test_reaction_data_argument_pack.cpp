@@ -174,6 +174,8 @@ TEST(ReactionDataArgumentPack, NestedCompositionReindexesChildren) {
     const auto values = buffer->get();
 
     for (int particle = 0; particle < npart; particle++) {
+      SCOPED_TRACE(::testing::Message()
+                   << "cell = " << cell << ", particle = " << particle);
       EXPECT_DOUBLE_EQ(values.at(3 * particle), 6.0);
       EXPECT_DOUBLE_EQ(values.at(3 * particle + 1), 3.0);
       EXPECT_DOUBLE_EQ(values.at(3 * particle + 2), 7.0);

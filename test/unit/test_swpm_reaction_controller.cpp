@@ -318,6 +318,8 @@ TEST(SWPMReactionController, multi_reaction) {
     const int nrow = weight->nrow;
 
     for (int rowx = 0; rowx < nrow; rowx++) {
+      SCOPED_TRACE(::testing::Message()
+                   << "cell = " << i << ", row = " << rowx);
       if (species_id->at(rowx, 0) > 1) {
         EXPECT_DOUBLE_EQ(weight->at(rowx, 0), 0.5);
       } else {
