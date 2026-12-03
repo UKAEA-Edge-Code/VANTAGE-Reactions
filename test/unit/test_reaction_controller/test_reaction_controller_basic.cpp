@@ -55,6 +55,7 @@ TEST(ReactionController, single_reaction_multi_apply) {
       ->execute();
 
   for (int icell = 0; icell < cell_count; icell++) {
+    SCOPED_TRACE(::testing::Message() << "icell = " << icell);
     EXPECT_EQ(merged_group->get_npart_cell(icell), 2);
 
     // Result can be out by as much as ULP>10 so EXPECT_DOUBLE_EQ is not
@@ -71,6 +72,7 @@ TEST(ReactionController, single_reaction_multi_apply) {
   reaction_controller.apply(particle_group, 0.01);
 
   for (int icell = 0; icell < cell_count; icell++) {
+    SCOPED_TRACE(::testing::Message() << "icell = " << icell);
     EXPECT_EQ(merged_group->get_npart_cell(icell), 4);
 
     // Result can be out by as much as ULP>10 so EXPECT_DOUBLE_EQ is not
@@ -125,7 +127,7 @@ TEST(ReactionController, single_reaction_multi_apply) {
 
     auto valid_reaction = std::make_shared<InspectableReaction>(
         particle_group->sycl_target, std::vector<int>{0});
-    reaction_controller.add_reaction(valid_reaction);
+    EXPECT_NO_THROW(reaction_controller.add_reaction(valid_reaction));
 
     EXPECT_THROW(reaction_controller.set_cell_block_size(0), std::logic_error);
     EXPECT_THROW(reaction_controller.set_max_particles_per_cell(0),
@@ -134,7 +136,7 @@ TEST(ReactionController, single_reaction_multi_apply) {
     EXPECT_THROW(reaction_controller.set_max_particles_per_cell(
                      std::numeric_limits<size_t>::max()),
                  std::logic_error);
-    reaction_controller.set_max_particles_per_cell(3);
+    EXPECT_NO_THROW(reaction_controller.set_max_particles_per_cell(3));
     EXPECT_EQ(valid_reaction->max_buffer_size(), 6u);
     EXPECT_THROW(reaction_controller.set_cell_block_size(
                      std::numeric_limits<size_t>::max()),

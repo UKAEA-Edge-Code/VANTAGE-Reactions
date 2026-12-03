@@ -9,7 +9,8 @@ TEST(ValidateRequiredKernelComponents, SufficientKernelPasses) {
 
   // A kernel with enough components must not throw (regardless of whether
   // TEST_NESOASSERT is set).
-  utils::validate_required_kernel_components<3>(sufficient_rng);
+  EXPECT_NO_THROW(
+      utils::validate_required_kernel_components<3>(sufficient_rng));
 }
 
 TEST(ValidateRequiredKernelComponents, InsufficientKernelFails) {
