@@ -13,7 +13,7 @@ void transformation_wrapper_example(NP::ParticleGroupSharedPtr particle_group) {
   // value:
   auto wrapper = std::make_shared<TransformationWrapper>(
       std::vector<std::shared_ptr<MarkingStrategy>>{
-          make_less_than_marker(NP::Sym<REAL>("WEIGHT"), REAL{1e-6})},
+          make_lt_marker(NP::Sym<REAL>("WEIGHT"), REAL{1e-6})},
       make_transformation_strategy<SimpleRemovalTransformationStrategy>());
 
   // Wrappers can be copied and/or extended
@@ -28,11 +28,11 @@ void transformation_wrapper_example(NP::ParticleGroupSharedPtr particle_group) {
 
   // We can then add different further marking conditions to them
   //
-  // The ID=0 condition uses the equal_to marker factory, while the ID=1
+  // The ID=0 condition uses the make_eq_marker factory, while the ID=1
   // condition shows the equivalent low-level form: a direct marking strategy
   // built from a predicate and the accessors it needs
   wrapper_ID0->add_marking_strategy(
-      VANTAGE::Reactions::make_equal_to_marker(NP::Sym<INT>("ID"), 0));
+      VANTAGE::Reactions::make_eq_marker(NP::Sym<INT>("ID"), 0));
 
   wrapper_ID1->add_marking_strategy(
       VANTAGE::Reactions::make_direct_marking_strategy(

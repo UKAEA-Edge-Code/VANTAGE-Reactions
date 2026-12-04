@@ -163,7 +163,7 @@ make_comparison_marker(const std::string &base_name, NP::Sym<T> property,
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
-make_less_than_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
+make_lt_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
 
   return make_comparison_marker<util_functors::LessThan>("less_than:", property,
                                                          operand, component);
@@ -183,8 +183,7 @@ make_less_than_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
-make_less_than_or_equal_marker(NP::Sym<T> property, OPERAND operand,
-                               int component = 0) {
+make_lte_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
 
   return make_comparison_marker<util_functors::LessThanOrEqualTo>(
       "less_than_or_equal:", property, operand, component);
@@ -204,8 +203,7 @@ make_less_than_or_equal_marker(NP::Sym<T> property, OPERAND operand,
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
-make_greater_than_marker(NP::Sym<T> property, OPERAND operand,
-                         int component = 0) {
+make_gt_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
 
   return make_comparison_marker<util_functors::GreaterThan>(
       "greater_than:", property, operand, component);
@@ -225,8 +223,7 @@ make_greater_than_marker(NP::Sym<T> property, OPERAND operand,
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
-make_greater_than_or_equal_marker(NP::Sym<T> property, OPERAND operand,
-                                  int component = 0) {
+make_gte_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
 
   return make_comparison_marker<util_functors::GreaterThanOrEqualTo>(
       "greater_than_or_equal:", property, operand, component);
@@ -246,7 +243,7 @@ make_greater_than_or_equal_marker(NP::Sym<T> property, OPERAND operand,
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
-make_equal_to_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
+make_eq_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
 
   return make_comparison_marker<util_functors::EqualTo>("equal_to:", property,
                                                         operand, component);
@@ -265,8 +262,7 @@ make_equal_to_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
  */
 template <typename T, typename OPERAND>
 inline std::shared_ptr<MarkingStrategy>
-make_not_equal_to_marker(NP::Sym<T> property, OPERAND operand,
-                         int component = 0) {
+make_neq_marker(NP::Sym<T> property, OPERAND operand, int component = 0) {
 
   return make_comparison_marker<util_functors::NotEqualTo>(
       "not_equal_to:", property, operand, component);
