@@ -96,13 +96,12 @@ bool panicked(NP::ParticleSubGroupSharedPtr particle_group,
  *
  * @tparam TYPE The type to test
  */
-template <typename TYPE> struct is_particle_property : std::false_type {};
+template <typename TYPE> struct is_np_sym : std::false_type {};
 
 /**
  * @brief Specialisation: NP::Sym<VALUE> types are particle properties.
  */
-template <typename VALUE>
-struct is_particle_property<NP::Sym<VALUE>> : std::true_type {};
+template <typename VALUE> struct is_np_sym<NP::Sym<VALUE>> : std::true_type {};
 
 /**
  * @brief Construct a marking strategy selecting particles for which a
@@ -129,11 +128,11 @@ make_comparison_marker(const std::string &base_name, NP::Sym<T> property,
                        OPERAND operand, int component = 0) {
 
   static_assert(
-      is_particle_property<OPERAND>::value || std::is_arithmetic_v<OPERAND>,
+      is_np_sym<OPERAND>::value || std::is_arithmetic_v<OPERAND>,
       "Operand of a comparison marker must be a scalar value or an NP::Sym "
       "particle property");
 
-  if constexpr (is_particle_property<OPERAND>::value) {
+  if constexpr (is_np_sym<OPERAND>::value) {
     // Property operand: read both properties per particle
     return make_direct_marking_strategy(
         base_name + property.name + ":" + operand.name,
