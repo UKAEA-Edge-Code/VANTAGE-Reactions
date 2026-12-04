@@ -5,9 +5,12 @@
 #include "pair_reaction_kernels.hpp"
 #include "profiling_base.hpp"
 #include "reactions/neso_particles_namespace_alias.hpp"
+#include "reactions/neso_test_assert.hpp"
+#include "utils.hpp"
 #include <array>
 #include <cstring>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace VANTAGE::Reactions {
@@ -94,8 +97,10 @@ struct SWPMReactionImpl : AbstractPairReaction {
                    std::array<int, num_products> products,
                    ReactionData reaction_data, ReactionKernels reaction_kernels,
                    const PropertiesMap properties_map = PropertiesMap())
-      : reactants(reactants), products(products), reaction_data(reaction_data),
-        reaction_kernels(reaction_kernels), sycl_target_stored(sycl_target),
+      : reactants(reactants), products(products),
+        reaction_data(std::move(reaction_data)),
+        reaction_kernels(std::move(reaction_kernels)),
+        sycl_target_stored(sycl_target),
         device_rate_buffer(
             std::make_shared<NP::LocalArray<REAL>>(sycl_target, 0, 0.0)),
         pre_req_data(
@@ -120,50 +125,45 @@ struct SWPMReactionImpl : AbstractPairReaction {
         "Template parameter ReactionData is not derived from "
         "CSPairData...");
 
-    auto reaction_data_buffer = this->reaction_data;
-    auto reaction_kernel_buffer = this->reaction_kernels;
-
     this->calculate_rates_int_syms_a =
-        reaction_data_buffer.get_arg_pack()
-            .required_int_props_a.to_sym_vector();
+        this->reaction_data.get_arg_pack().required_int_props_a.to_sym_vector();
 
     this->calculate_rates_real_syms_a =
-        reaction_data_buffer.get_arg_pack()
+        this->reaction_data.get_arg_pack()
             .required_real_props_a.to_sym_vector();
 
     this->calculate_rates_int_syms_b =
-        reaction_data_buffer.get_arg_pack()
-            .required_int_props_b.to_sym_vector();
+        this->reaction_data.get_arg_pack().required_int_props_b.to_sym_vector();
 
     this->calculate_rates_real_syms_b =
-        reaction_data_buffer.get_arg_pack()
+        this->reaction_data.get_arg_pack()
             .required_real_props_b.to_sym_vector();
 
-    this->apply_int_syms_a = reaction_kernel_buffer.get_arg_pack()
+    this->apply_int_syms_a = this->reaction_kernels.get_arg_pack()
                                  .required_int_props_a.to_sym_vector();
 
-    this->apply_real_syms_a = reaction_kernel_buffer.get_arg_pack()
+    this->apply_real_syms_a = this->reaction_kernels.get_arg_pack()
                                   .required_real_props_a.to_sym_vector();
 
-    this->apply_int_syms_b = reaction_kernel_buffer.get_arg_pack()
+    this->apply_int_syms_b = this->reaction_kernels.get_arg_pack()
                                  .required_int_props_b.to_sym_vector();
 
-    this->apply_real_syms_b = reaction_kernel_buffer.get_arg_pack()
+    this->apply_real_syms_b = this->reaction_kernels.get_arg_pack()
                                   .required_real_props_b.to_sym_vector();
 
     auto descendant_matrix_spec_a =
-        reaction_kernel_buffer.get_descendant_matrix_spec_a();
+        this->reaction_kernels.get_descendant_matrix_spec_a();
 
     auto descendant_matrix_spec_b =
-        reaction_kernel_buffer.get_descendant_matrix_spec_b();
+        this->reaction_kernels.get_descendant_matrix_spec_b();
 
     this->descendant_particles_a = std::make_shared<NP::DescendantProducts>(
         this->get_sycl_target(), descendant_matrix_spec_a,
-        reaction_kernel_buffer.get_num_products_a());
+        this->reaction_kernels.get_num_products_a());
 
     this->descendant_particles_b = std::make_shared<NP::DescendantProducts>(
         this->get_sycl_target(), descendant_matrix_spec_b,
-        reaction_kernel_buffer.get_num_products_b());
+        this->reaction_kernels.get_num_products_b());
   }
 
   virtual ~SWPMReactionImpl() = default;
@@ -184,16 +184,20 @@ public:
   void
   calculate_rates_v(NP::CellwisePairListAbsolute<TARGET, PAIR_LIST> &pair_list,
                     INT cell_idx_start, INT cell_idx_end) {
+    NESOASSERT(pair_list.A != nullptr && pair_list.B != nullptr &&
+                   pair_list.pair_list != nullptr,
+               "pair_list groups and underlying pair_list must not be null.");
+    NESOASSERT(pair_list.A->sycl_target == sycl_target_stored &&
+                   pair_list.B->sycl_target == sycl_target_stored,
+               "sycl_target assigned to particle_group is not the same as "
+               "the sycl_target passed to Reaction object...");
 
     auto reaction_data_on_device = this->reaction_data.get_on_device_obj();
 
     INT npart_block =
         pair_list.pair_list->get_num_pairs_range(cell_idx_start, cell_idx_end);
-    this->adaptive_flush_buffer(npart_block);
-
-    NESOASSERT(pair_list.A->sycl_target == sycl_target_stored,
-               "sycl_target assigned to particle_group is not the same as "
-               "the sycl_target passed to Reaction object...");
+    NESOASSERT(npart_block >= 0, "Block pair count must be non-negative.");
+    this->adaptive_flush_buffer(static_cast<size_t>(npart_block));
 
     auto calc_rate_loop = NP::particle_pair_loop(
         "pair_data_calc_loop", pair_list,
@@ -218,7 +222,7 @@ public:
             pair_list.B, this->calculate_rates_int_syms_b))),
         NP::Access::B(NP::Access::read(NP::sym_vector<REAL>(
             pair_list.B, this->calculate_rates_real_syms_b))),
-        NP::Access::write(this->total_reaction_rate),
+        NP::Access::A(NP::Access::write(this->total_reaction_rate)),
         NP::Access::write(this->device_rate_buffer),
         NP::Access::read(reaction_data.get_rng_kernel()));
 
@@ -264,19 +268,11 @@ public:
    * @param requested_size Requested size of the buffer
    */
   void adaptive_flush_buffer(size_t requested_size) {
-    auto device_rate_buffer_size = this->device_rate_buffer->size;
-
-    if (device_rate_buffer_size < requested_size) {
-      NESOASSERT(requested_size <= this->get_max_buffer_size(),
-                 "Number of particles in cell exceeds the maximum reaction "
-                 "buffer size");
-      if ((requested_size * 2) < this->get_max_buffer_size()) {
-        this->flush_buffer(requested_size * 2);
-      } else {
-        this->flush_buffer(this->get_max_buffer_size());
-      }
-    } else if (requested_size < (device_rate_buffer_size / 4)) {
-      this->flush_buffer((requested_size * 2));
+    const size_t device_rate_buffer_size = this->device_rate_buffer->size;
+    const size_t target_capacity = utils::select_reaction_buffer_capacity(
+        device_rate_buffer_size, requested_size, this->get_max_buffer_size());
+    if (target_capacity != device_rate_buffer_size) {
+      this->flush_buffer(target_capacity);
     }
   }
 
@@ -307,19 +303,11 @@ public:
    * @param requested_size Requested size of the buffer
    */
   void adaptive_flush_pre_req_data(size_t requested_size) {
-    auto shape = this->pre_req_data->index.shape;
-    auto pre_req_buffer_size = shape[0];
-    if (pre_req_buffer_size < requested_size) {
-      NESOASSERT(requested_size <= this->get_max_buffer_size(),
-                 "Requested buffer size exceeds the maximum reaction "
-                 "buffer size");
-      if ((requested_size * 2) < this->get_max_buffer_size()) {
-        this->flush_pre_req_data(requested_size * 2);
-      } else {
-        this->flush_pre_req_data(this->get_max_buffer_size());
-      }
-    } else if (requested_size < (pre_req_buffer_size / 4)) {
-      this->flush_pre_req_data((requested_size * 2));
+    const size_t pre_req_buffer_size = this->pre_req_data->index.shape[0];
+    const size_t target_capacity = utils::select_reaction_buffer_capacity(
+        pre_req_buffer_size, requested_size, this->get_max_buffer_size());
+    if (target_capacity != pre_req_buffer_size) {
+      this->flush_pre_req_data(target_capacity);
     }
   }
 
@@ -358,9 +346,10 @@ protected:
                     //!< any pre-requisite data relating to a
                     //!< derived reaction.
   NP::Sym<REAL> weight_change_sym;
-  size_t max_buffer_size; //!< max buffer size for data on the reactions object
-  std::array<int, 2> reactants;
-  std::array<int, num_products> products;
+  size_t max_buffer_size{
+      0}; //!< max buffer size for data on the reactions object
+  std::array<int, 2> reactants{};
+  std::array<int, num_products> products{};
   ReactionData reaction_data;
   ReactionKernels reaction_kernels;
   std::shared_ptr<NP::DescendantProducts> descendant_particles_a;
@@ -419,9 +408,9 @@ struct SWPMReaction
                DataCalc data_calculator,
                const PropertiesMap properties_map = PropertiesMap())
       : SWPMReactionImpl<num_products, ReactionData, ReactionKernels>(
-            sycl_target, reactants, products, reaction_data, reaction_kernels,
-            properties_map),
-        data_calculator(data_calculator) {
+            sycl_target, reactants, products, std::move(reaction_data),
+            std::move(reaction_kernels), properties_map),
+        data_calculator(std::move(data_calculator)) {
 
     static_assert(std::is_base_of_v<AbstractPairDataCalculator, DataCalc>,
                   "Template parameter DataCalc is not derived from "
@@ -466,8 +455,8 @@ struct SWPMReaction
                std::array<int, num_products> products,
                ReactionData reaction_data, ReactionKernels reaction_kernels,
                const PropertiesMap properties_map = PropertiesMap())
-      : SWPMReaction(sycl_target, reactants, products, reaction_data,
-                     reaction_kernels, DataCalc(), properties_map) {}
+      : SWPMReaction(sycl_target, reactants, products, std::move(reaction_data),
+                     std::move(reaction_kernels), DataCalc(), properties_map) {}
 
   virtual ~SWPMReaction() = default;
 
@@ -494,17 +483,26 @@ public:
   void apply_v(NP::CellwisePairListAbsolute<TARGET, PAIR_LIST> &pair_list,
                INT cell_idx_start, INT cell_idx_end, double dt,
                NP::ParticleGroupSharedPtr child_group) {
+    NESOASSERT(pair_list.A != nullptr && pair_list.B != nullptr &&
+                   pair_list.pair_list != nullptr,
+               "pair_list groups and underlying pair_list must not be null.");
+    NESOASSERT(child_group != nullptr,
+               "child_group passed to apply_v must not be null.");
+    NESOASSERT(pair_list.A->sycl_target == this->sycl_target_stored &&
+                   pair_list.B->sycl_target == this->sycl_target_stored,
+               "sycl_target assigned to particle_group is not the same as "
+               "the sycl_target passed to Reaction object...");
+    NESOASSERT(child_group->sycl_target == this->sycl_target_stored,
+               "sycl_target assigned to child_group is not the same as "
+               "the sycl_target passed to Reaction object...");
 
     auto reaction_kernel_on_device = this->reaction_kernels.get_on_device_obj();
 
     std::array<int, num_products> products = this->products;
-    NESOASSERT(pair_list.A->sycl_target == this->sycl_target_stored,
-               "sycl_target assigned to particle_group is not the same as "
-               "the sycl_target passed to Reaction object...");
-
     INT npart_block =
         pair_list.pair_list->get_num_pairs_range(cell_idx_start, cell_idx_end);
-    this->adaptive_flush_pre_req_data(npart_block);
+    NESOASSERT(npart_block >= 0, "Block pair count must be non-negative.");
+    this->adaptive_flush_pre_req_data(static_cast<size_t>(npart_block));
 
     this->data_calculator.fill_buffer(this->pre_req_data, pair_list,
                                       cell_idx_start, cell_idx_end);
@@ -549,7 +547,7 @@ public:
                                                       accessors, products, dt);
           }
         },
-        NP::Access::read(this->weight_change_sym),
+        NP::Access::A(NP::Access::read(this->weight_change_sym)),
         NP::Access::write(this->descendant_particles_a),
         NP::Access::write(this->descendant_particles_b),
         NP::Access::A(NP::Access::read(NP::ParticlePairLoopIndex{})),
@@ -565,7 +563,7 @@ public:
             NP::sym_vector<REAL>(pair_list.B, this->apply_real_syms_b))),
         NP::Access::read(this->device_rate_buffer),
         NP::Access::read(this->pre_req_data),
-        NP::Access::write(this->total_reaction_rate));
+        NP::Access::A(NP::Access::read(this->total_reaction_rate)));
 
     this->descendant_particles_a->reset(npart_block);
     this->descendant_particles_b->reset(npart_block);

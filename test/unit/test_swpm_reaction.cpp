@@ -494,6 +494,19 @@ TEST(SWPMReactions, zero_rate_and_zero_total_rate_guards) {
   pos_reaction.apply(pair_list, 0, cell_count, 1.0, descendants);
   EXPECT_EQ(descendants->get_npart_local(), 2 * A->get_npart_local());
 
+  if (std::getenv("TEST_NESOASSERT") != nullptr) {
+    auto other_target =
+        std::make_shared<NP::SYCLTarget>(GPU_SELECTOR, MPI_COMM_WORLD);
+    auto mismatched_children = std::make_shared<NP::ParticleGroup>(
+        A->domain, A->get_particle_spec(), other_target);
+    EXPECT_THROW(pos_reaction.apply(pair_list, 0, cell_count, 1.0, nullptr),
+                 std::logic_error);
+    EXPECT_THROW(
+        pos_reaction.apply(pair_list, 0, cell_count, 1.0, mismatched_children),
+        std::logic_error);
+    other_target->free();
+  }
+
   A->sycl_target->free();
   A->domain->mesh->free();
 }
