@@ -5,7 +5,7 @@
 
 using namespace VANTAGE::Reactions;
 
-auto create_test_particle_group_marking(int N_total)
+inline auto create_test_particle_group_marking(int N_total)
     -> std::shared_ptr<NP::ParticleGroup> {
 
   const int ndim = 2;
