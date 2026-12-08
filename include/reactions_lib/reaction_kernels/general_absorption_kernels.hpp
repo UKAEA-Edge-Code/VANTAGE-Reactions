@@ -33,7 +33,7 @@ struct GeneralAbsorptionKernelsOnDevice
    */
   void feedback_kernel(REAL &modified_weight,
                        SingleReactionKernelAccessors &accessors,
-                       const std::array<int, 0> &out_states, double dt) const {
+                       const std::array<INT, 0> &out_states, double dt) const {
 
     std::array<REAL, ndim_velocity> k_V_pre;
     REAL delta_vsquared = 0.0;

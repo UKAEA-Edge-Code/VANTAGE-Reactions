@@ -42,7 +42,7 @@ struct TestReactionKernelsOnDevice
   void
   scattering_kernel(REAL &modified_weight,
                     SingleReactionKernelAccessors &accessors,
-                    const std::array<int, num_products_per_parent> &out_states,
+                    const std::array<INT, num_products_per_parent> &out_states,
                     double dt) const {
     for (int childx = 0; childx < num_products_per_parent; childx++) {
       for (int dimx = 0; dimx < 2; dimx++) {
@@ -56,7 +56,7 @@ struct TestReactionKernelsOnDevice
 
   void weight_kernel(REAL &modified_weight,
                      SingleReactionKernelAccessors &accessors,
-                     const std::array<int, num_products_per_parent> &out_states,
+                     const std::array<INT, num_products_per_parent> &out_states,
                      double dt) const {
     for (int childx = 0; childx < num_products_per_parent; childx++) {
       accessors.descendant_products.at_real(accessors.index, childx,
@@ -67,7 +67,7 @@ struct TestReactionKernelsOnDevice
 
   void transformation_kernel(
       REAL &modified_weight, SingleReactionKernelAccessors &accessors,
-      const std::array<int, num_products_per_parent> &out_states,
+      const std::array<INT, num_products_per_parent> &out_states,
       double dt) const {
     for (int childx = 0; childx < num_products_per_parent; childx++) {
       accessors.descendant_products.at_int(accessors.index, childx,
@@ -79,7 +79,7 @@ struct TestReactionKernelsOnDevice
   void
   feedback_kernel(REAL &modified_weight,
                   SingleReactionKernelAccessors &accessors,
-                  const std::array<int, num_products_per_parent> &out_states,
+                  const std::array<INT, num_products_per_parent> &out_states,
                   double dt) const {
     accessors.req_real_props.at(this->weight_ind, accessors.index, 0) -=
         modified_weight;
@@ -150,7 +150,7 @@ struct TestReactionKernelsDataCalcOnDevice
   void
   scattering_kernel(REAL &modified_weight,
                     SingleReactionKernelAccessors &accessors,
-                    const std::array<int, num_products_per_parent> &out_states,
+                    const std::array<INT, num_products_per_parent> &out_states,
                     double dt) const {
     for (int childx = 0; childx < num_products_per_parent; childx++) {
       for (int dimx = 0; dimx < 2; dimx++) {
@@ -164,7 +164,7 @@ struct TestReactionKernelsDataCalcOnDevice
 
   void weight_kernel(REAL &modified_weight,
                      SingleReactionKernelAccessors &accessors,
-                     const std::array<int, num_products_per_parent> &out_states,
+                     const std::array<INT, num_products_per_parent> &out_states,
                      double dt) const {
     for (int childx = 0; childx < num_products_per_parent; childx++) {
       accessors.descendant_products.at_real(accessors.index, childx,
@@ -175,7 +175,7 @@ struct TestReactionKernelsDataCalcOnDevice
 
   void transformation_kernel(
       REAL &modified_weight, SingleReactionKernelAccessors &accessors,
-      const std::array<int, num_products_per_parent> &out_states,
+      const std::array<INT, num_products_per_parent> &out_states,
       double dt) const {
     for (int childx = 0; childx < num_products_per_parent; childx++) {
       accessors.descendant_products.at_int(accessors.index, childx,
@@ -187,7 +187,7 @@ struct TestReactionKernelsDataCalcOnDevice
   void
   feedback_kernel(REAL &modified_weight,
                   SingleReactionKernelAccessors &accessors,
-                  const std::array<int, num_products_per_parent> &out_states,
+                  const std::array<INT, num_products_per_parent> &out_states,
                   double dt) const {
     accessors.req_real_props.at(this->weight_ind, accessors.index, 0) -=
         modified_weight;
@@ -274,8 +274,8 @@ struct TestReaction
 
   TestReaction() = default;
 
-  TestReaction(NP::SYCLTargetSharedPtr sycl_target, REAL rate, int in_states,
-               const std::array<int, num_products_per_parent> out_states)
+  TestReaction(NP::SYCLTargetSharedPtr sycl_target, REAL rate, INT in_states,
+               const std::array<INT, num_products_per_parent> out_states)
       : LinearReactionBase<num_products_per_parent, TestReactionData,
                            TestReactionKernels<num_products_per_parent>>(
             sycl_target, in_states, out_states, TestReactionData(rate),
@@ -325,7 +325,7 @@ struct TestReactionVarData
 struct TestReactionVarKernelsOnDevice : public ReactionKernelsBaseOnDevice<0> {
   void feedback_kernel(REAL &modified_weight,
                        SingleReactionKernelAccessors &accessors,
-                       const std::array<int, 0> &out_states, double dt) const {
+                       const std::array<INT, 0> &out_states, double dt) const {
     accessors.req_real_props.at(this->weight_ind, accessors.index, 0) -=
         modified_weight;
   }
@@ -358,9 +358,9 @@ struct TestReactionVarKernels
 struct TestReactionVarRate : public LinearReactionBase<0, TestReactionVarData,
                                                        TestReactionVarKernels> {
 
-  TestReactionVarRate(NP::SYCLTargetSharedPtr sycl_target_, int in_states_)
+  TestReactionVarRate(NP::SYCLTargetSharedPtr sycl_target_, INT in_states_)
       : LinearReactionBase<0, TestReactionVarData, TestReactionVarKernels>(
-            sycl_target_, in_states_, std::array<int, 0>{},
+            sycl_target_, in_states_, std::array<INT, 0>{},
             TestReactionVarData(), TestReactionVarKernels()) {}
 };
 

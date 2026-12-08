@@ -12,7 +12,7 @@ struct ExampleCXReactionKernelsOnDevice
   // SingleReactionKernelAccessors, the output species IDs, and the timestep.
   void scattering_kernel(REAL &modified_weight,
                          SingleReactionKernelAccessors &accessors,
-                         const std::array<int, 1> &out_states,
+                         const std::array<INT, 1> &out_states,
                          double dt) const {
 
     for (int dimx = 0; dimx < ndim_velocity; dimx++) {
@@ -31,7 +31,7 @@ struct ExampleCXReactionKernelsOnDevice
 
   void weight_kernel(REAL &modified_weight,
                      SingleReactionKernelAccessors &accessors,
-                     const std::array<int, 1> &out_states, double dt) const {
+                     const std::array<INT, 1> &out_states, double dt) const {
     // Setting the weight of the produced particle to the entired of the reacted
     // parent weight
     accessors.descendant_products.at_real(
@@ -40,7 +40,7 @@ struct ExampleCXReactionKernelsOnDevice
 
   void transformation_kernel(REAL &modified_weight,
                              SingleReactionKernelAccessors &accessors,
-                             const std::array<int, 1> &out_states,
+                             const std::array<INT, 1> &out_states,
                              double dt) const {
     // Setting the internal state to the passed
     accessors.descendant_products.at_int(accessors.index, 0,
@@ -50,7 +50,7 @@ struct ExampleCXReactionKernelsOnDevice
 
   void feedback_kernel(REAL &modified_weight,
                        SingleReactionKernelAccessors &accessors,
-                       const std::array<int, 1> &out_states, double dt) const {
+                       const std::array<INT, 1> &out_states, double dt) const {
 
     std::array<REAL, ndim_velocity> k_V,
         k_Vi; // The parent particle and ion velocities
