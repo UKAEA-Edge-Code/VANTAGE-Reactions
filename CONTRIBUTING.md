@@ -11,3 +11,15 @@ Disclaimer: These instructions are work-in-progress
 9. Assign a reviewer (someone other than yourself) to review and merge the pull request. Note that merging will be disabled by default if any tests fail.
 
 > **Build-configuration coverage:** `VANTAGE-Reactions` is built as a compiled runtime library (it ships pre-compiled function definitions, template instantiations and SYCL device code in `libVANTAGE-Reactions.so`). For any change that touches the public headers, the public symbol surface, the explicit instantiations under `src/`, or the `extern template` declarations in the public headers, the local `unit_tests` run must pass.
+
+## Template parameter naming
+
+Use uppercase names ending in `_T` for type template parameters and lowercase names with underscores for non-type template parameters. When exposing a type parameter through a `using` declaration, expand `_T` to `_TYPE`. When exposing a non-type parameter as a member constant, use the uppercase form of its name. For example:
+
+```cpp
+template <typename SOMETHING_T, int some_int>
+struct Foo {
+  using SOMETHING_TYPE = SOMETHING_T;
+  static const int SOME_INT = some_int;
+};
+```
