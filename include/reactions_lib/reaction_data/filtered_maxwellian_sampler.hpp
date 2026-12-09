@@ -214,14 +214,14 @@ struct FilteredMaxwellianSampler
    * NP::HostAtomicBlockKernelRNG<REAL> to be set as the rng_kernel in
    * ReactionDataBase.
    */
-  // FUNC_T is defaulted (not deduced) so the enable_if below
+  // FUNC is defaulted (not deduced) so the enable_if below
   // substitutes into a viable SFINAE context for the default-CROSS_SECTION_T
-  // constructor; without the default, FUNC_T is undeducible and this overload
+  // constructor; without the default, FUNC is undeducible and this overload
   // is never selected.
-  template <typename FUNC_T = void,
+  template <typename FUNC = void,
             std::enable_if_t<
                 std::is_same_v<CROSS_SECTION_T, ConstantRateCrossSection> &&
-                    std::is_void_v<FUNC_T>,
+                    std::is_void_v<FUNC>,
                 int> = 0>
   FilteredMaxwellianSampler(
       const REAL &norm_ratio,
