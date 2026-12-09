@@ -13,7 +13,7 @@ namespace VANTAGE::Reactions {
  * @brief On device: Reaction rate data calculation based on AMJUEL H.3 fits
  * against neutral particle energy and ion/plasma temperature
  *
- * @tparam num_coeffs_T The number of fit parameters in the t direction needed
+ * @tparam num_coeffs_T The number of fit parameters in the T direction needed
  * for 2D AMJUEL reaction rate calculation.
  * @tparam num_coeffs_e The number of fit parameters in the n direction needed
  * for 2D AMJUEL reaction rate calculation.
@@ -128,7 +128,7 @@ public:
  * @brief Reaction rate data calculation based on AMJUEL H.3 fits against
  * neutral particle energy and ion/plasma temperature
  *
- * @tparam num_coeffs_T The number of fit parameters in the t direction needed
+ * @tparam num_coeffs_T The number of fit parameters in the T direction needed
  * for 2D AMJUEL reaction rate calculation.
  * @tparam num_coeffs_e The number of fit parameters in the n direction needed
  * for 2D AMJUEL reaction rate calculation.

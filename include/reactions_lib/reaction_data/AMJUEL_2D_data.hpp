@@ -13,7 +13,7 @@ namespace VANTAGE::Reactions {
  * calculation against ion/plasma density  and ion/plasma temperature. Handles
  * Coronal approximation correctly.
  *
- * @tparam num_coeffs_T The number of fit parameters in the t direction needed
+ * @tparam num_coeffs_T The number of fit parameters in the T direction needed
  * for 2D AMJUEL reaction rate calculation.
  * @tparam num_coeffs_n The number of fit parameters in the n direction needed
  * for 2D AMJUEL reaction rate calculation.
@@ -113,7 +113,7 @@ public:
  * against ion/plasma density  and ion/plasma temperature. Handles Coronal
  * approximation correctly.
  *
- * @tparam num_coeffs_T The number of fit parameters in the t direction needed
+ * @tparam num_coeffs_T The number of fit parameters in the T direction needed
  * for 2D AMJUEL reaction rate calculation.
  * @tparam num_coeffs_n The number of fit parameters in the n direction needed
  * for 2D AMJUEL reaction rate calculation.
