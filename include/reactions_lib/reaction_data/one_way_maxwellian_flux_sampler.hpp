@@ -13,7 +13,10 @@ namespace VANTAGE::Reactions {
  * rejection sampling method outlined in
  * https://doi.org/10.1088/0031-8949/90/1/015204.
  *
+ * @tparam EnableOneWayMaxEdgeCase Use a shifted normal proposal for the
+ * surface-normal component when drift / thermal_sigma > 1 (default: true).
  */
+template <bool EnableOneWayMaxEdgeCase = true>
 struct OneWayMaxwellianFluxOnDevice
     : public ReactionDataBaseOnDevice<3, NP::HostAtomicBlockKernelRNG<REAL>> {
 
@@ -126,9 +129,6 @@ struct OneWayMaxwellianFluxOnDevice
   /**
    * @brief Samples a single value from a positive Maxwellian.
    *
-   * @tparam EnableOneWayMaxEdgeCase Use a shifted normal proposal when
-   * drift / thermal_sigma > 1 (default: true).
-   *
    * @param drift Drift velocity due to fluid flow speed in the basis_pi
    * direction.
    * @param thermal_sigma Thermal velocity (derived from fluid temperature).
@@ -141,7 +141,6 @@ struct OneWayMaxwellianFluxOnDevice
    *
    * @return The sampled velocity value.
    */
-  template <bool EnableOneWayMaxEdgeCase = true>
   REAL sample_positive_maxwellian(
       REAL drift, REAL thermal_sigma, const NP::Access::LoopIndex::Read &index,
       typename NP::HostAtomicBlockKernelRNG<REAL>::KernelType &kernel,
@@ -179,15 +178,12 @@ struct OneWayMaxwellianFluxOnDevice
    * @brief Function to calculate the sampled ion velocities from a one way /
    * truncated Maxwellian.
    *
-   * @tparam EnableOneWayMaxEdgeCase Enable the shifted normal proposal for
-   * the large-positive-drift surface-normal sample (default: true).
    * @param accessors Bundled accessors for the ParticleLoop.
    * @param kernel The random number generator kernel
    *
    * @return A REAL-valued array of size 3 that contains the calculated sampled
    * ion velocities.
    */
-  template <bool EnableOneWayMaxEdgeCase = true>
   std::array<REAL, 3> calc_data(
       const SingleReactionDataAccessors &accessors,
       typename NP::HostAtomicBlockKernelRNG<REAL>::KernelType &kernel) const {
@@ -237,9 +233,9 @@ struct OneWayMaxwellianFluxOnDevice
     const REAL sample_e1 = drift_e1 + thermal_sigma * normal_samples[0];
     const REAL sample_e2 = drift_e2 + thermal_sigma * normal_samples[1];
 
-    const REAL sample_pi = sample_positive_maxwellian<EnableOneWayMaxEdgeCase>(
-        drift_pi, thermal_sigma, accessors.index, kernel, sample_counter,
-        is_kernel_valid);
+    const REAL sample_pi =
+        sample_positive_maxwellian(drift_pi, thermal_sigma, accessors.index,
+                                   kernel, sample_counter, is_kernel_valid);
     if (!is_kernel_valid) {
       accessors.req_int_props.at(this->panic_ind, accessors.index, 0) += 1;
       return std::array<REAL, 3>{0.0, 0.0, 0.0};
@@ -268,10 +264,16 @@ public:
  * vectors that define the surface tangential and normal directions.
  * These are assumed to be orthonormal. See EIRENE docs section 1.5 Recycling
  * surface sources for more details.
+ *
+ * @tparam EnableOneWayMaxEdgeCase Use a shifted normal proposal for the
+ * surface-normal component when drift / thermal_sigma > 1 (default: true). Set
+ * to false to use the original rejection sampler at all drifts.
  */
+template <bool EnableOneWayMaxEdgeCase = true>
 struct OneWayMaxwellianFluxSampler
-    : public ReactionDataBase<OneWayMaxwellianFluxOnDevice, 3,
-                              NP::HostAtomicBlockKernelRNG<REAL>> {
+    : public ReactionDataBase<
+          OneWayMaxwellianFluxOnDevice<EnableOneWayMaxEdgeCase>, 3,
+          NP::HostAtomicBlockKernelRNG<REAL>> {
 
   constexpr static auto props = default_properties;
 
@@ -299,13 +301,55 @@ struct OneWayMaxwellianFluxSampler
   OneWayMaxwellianFluxSampler(
       const REAL &norm_ratio,
       std::shared_ptr<NP::HostAtomicBlockKernelRNG<REAL>> rng_kernel,
-      const PropertiesMap properties_map = PropertiesMap());
+      const PropertiesMap properties_map = PropertiesMap())
+      : ReactionDataBase<OneWayMaxwellianFluxOnDevice<EnableOneWayMaxEdgeCase>,
+                         3, NP::HostAtomicBlockKernelRNG<REAL>>(
+            Properties<INT>(required_simple_int_props),
+            Properties<REAL>(required_simple_real_props), properties_map) {
+    this->on_device_obj =
+        OneWayMaxwellianFluxOnDevice<EnableOneWayMaxEdgeCase>(norm_ratio);
+    utils::validate_required_kernel_components<required_kernel_components>(
+        rng_kernel);
+    this->set_rng_kernel(rng_kernel);
+    this->index_on_device_object();
+  }
 
   /**
    * @brief Index the fluid flow speed, fluid temperature, surface basis
    * functions and the panic flag on the on-device object
    */
-  void index_on_device_object();
+  void index_on_device_object() {
+    this->on_device_obj->fluid_flow_speed_ind =
+        this->argument_pack.required_real_props.find_index(
+            this->get_properties_map().at(props.fluid_flow_speed));
+
+    this->on_device_obj->fluid_temperature_ind =
+        this->argument_pack.required_real_props.find_index(
+            this->get_properties_map().at(props.fluid_temperature));
+
+    this->on_device_obj->basis_e1_ind =
+        this->argument_pack.required_real_props.find_index(
+            this->get_properties_map().at(props.surface_basis_e1));
+
+    this->on_device_obj->basis_e2_ind =
+        this->argument_pack.required_real_props.find_index(
+            this->get_properties_map().at(props.surface_basis_e2));
+
+    this->on_device_obj->basis_pi_ind =
+        this->argument_pack.required_real_props.find_index(
+            this->get_properties_map().at(props.surface_basis_pi));
+
+    this->on_device_obj->panic_ind =
+        this->argument_pack.required_int_props.find_index(
+            this->get_properties_map().at(props.panic));
+  }
 };
+
+// Extern template declarations, so consumers do not re-instantiate what the
+// library already provides.
+
+extern template class OneWayMaxwellianFluxSampler<true>;
+
+extern template class OneWayMaxwellianFluxSampler<false>;
 }; // namespace VANTAGE::Reactions
 #endif

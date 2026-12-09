@@ -27,7 +27,8 @@ TEST(ValidateRequiredKernelComponents, InsufficientKernelFails) {
 }
 
 TEST(ValidateRequiredKernelComponents, SamplerRequiredComponentCounts) {
-  EXPECT_EQ(OneWayMaxwellianFluxSampler::required_kernel_components, 4);
+  EXPECT_EQ(OneWayMaxwellianFluxSampler<>::required_kernel_components, 4);
+  EXPECT_EQ(OneWayMaxwellianFluxSampler<false>::required_kernel_components, 4);
   EXPECT_EQ(FilteredMaxwellianSampler<2>::required_kernel_components, 3);
   EXPECT_EQ(FilteredMaxwellianSampler<3>::required_kernel_components, 5);
   EXPECT_EQ(SamplerData<
@@ -53,6 +54,8 @@ TEST(ValidateRequiredKernelComponents, OneWayMaxwellianRejectsInsufficientRNG) {
 
   if (std::getenv("TEST_NESOASSERT") != nullptr) {
     EXPECT_THROW(OneWayMaxwellianFluxSampler(1.0, rng_kernel),
+                 std::logic_error);
+    EXPECT_THROW(OneWayMaxwellianFluxSampler<false>(1.0, rng_kernel),
                  std::logic_error);
   }
 }

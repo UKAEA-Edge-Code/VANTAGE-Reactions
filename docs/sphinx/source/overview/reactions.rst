@@ -302,13 +302,14 @@ Filtered Maxwellian sampler
 One-way Maxwellian flux sampler
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The device method ``calc_data<EnableOneWayMaxEdgeCase>`` defaults the compile-time
-flag to ``true``. When the normal drift divided by the thermal spread is greater
-than 1, it approximates the normal flux with a drifting Maxwellian, using
-Box-Muller sampling and rejecting nonpositive velocities. Use
-``calc_data<false>(accessors, kernel)`` to retain the original rejection sampler
-at all drifts. RNG exhaustion sets the existing panic flag and returns a zero
-velocity vector.
+The host class template ``OneWayMaxwellianFluxSampler<EnableOneWayMaxEdgeCase>``
+defaults the compile-time flag to ``true`` and forwards it to the on-device
+object. When enabled and the normal drift divided by the thermal spread is
+greater than 1, it samples the normal component using rejection sampling with a
+shifted normal proposal generated via Box-Muller (rejecting nonpositive
+candidates). Instantiate ``OneWayMaxwellianFluxSampler<false>`` to disable this
+branch and retain the original rejection sampler at all drifts. RNG exhaustion
+sets the existing panic flag and returns a zero velocity vector.
 
 #. Dimensionality: 3
 #. Required properties: Simple props: fluid_temperature, fluid_flow_speed,
