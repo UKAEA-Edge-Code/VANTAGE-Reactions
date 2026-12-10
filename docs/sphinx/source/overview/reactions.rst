@@ -302,6 +302,15 @@ Filtered Maxwellian sampler
 One-way Maxwellian flux sampler
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+The host class template ``OneWayMaxwellianFluxSampler<EnableOneWayMaxEdgeCase>``
+defaults the compile-time flag to ``true`` and forwards it to the on-device
+object. When enabled and the normal drift divided by the thermal spread is
+greater than 1, it samples the normal component using rejection sampling with a
+shifted normal proposal generated via Box-Muller (rejecting nonpositive
+candidates). Instantiate ``OneWayMaxwellianFluxSampler<false>`` to disable this
+branch and retain the original rejection sampler at all drifts. RNG exhaustion
+sets the existing panic flag and returns a zero velocity vector.
+
 #. Dimensionality: 3
 #. Required properties: Simple props: fluid_temperature, fluid_flow_speed,
    surface_basis_e1, surface_basis_e2, surface_basis_pi; Species props:

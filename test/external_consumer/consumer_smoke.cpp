@@ -158,6 +158,14 @@ int main() {
   D3 *d3 = nullptr;
   (void)d3;
 
+  using D4 = OneWayMaxwellianFluxSampler<true>;
+  D4 *d4 = nullptr;
+  (void)d4;
+
+  using D5 = OneWayMaxwellianFluxSampler<false>;
+  D5 *d5 = nullptr;
+  (void)d5;
+
   // --- Reaction kernel pre-requisites --------------------------------------
 
   using P0 = Properties<INT>;
