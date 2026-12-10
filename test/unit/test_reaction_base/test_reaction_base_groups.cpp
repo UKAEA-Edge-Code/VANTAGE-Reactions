@@ -78,6 +78,13 @@ TEST(LinearReactionBase, split_group_single_reaction) {
     }
   }
 
+  if (std::getenv("TEST_NESOASSERT") != nullptr) {
+    EXPECT_THROW(reactions[0]->apply(subgroups[0], 0, 1, 0.1, nullptr),
+                 std::logic_error);
+    EXPECT_THROW(reactions[0]->apply(subgroups[0], 0, 1, 0.1, particle_group_2),
+                 std::logic_error);
+  }
+
   particle_group->sycl_target->free();
   particle_group->domain->mesh->free();
   particle_group_2->sycl_target->free();

@@ -7,10 +7,12 @@
 #include "profiling_base.hpp"
 #include "reaction_data.hpp"
 #include "reaction_kernels.hpp"
+#include "utils.hpp"
 #include <array>
 #include <cstring>
 
 #include <type_traits>
+#include <utility>
 
 #include <vector>
 
@@ -198,25 +200,22 @@ struct LinearReactionBaseImpl : public AbstractReaction {
                          REACTION_KERNELS_T reaction_kernels,
                          const PropertiesMap properties_map = PropertiesMap())
       : AbstractReaction(sycl_target, properties_map), in_state(in_state),
-        out_states(out_states), reaction_data(reaction_data),
-        reaction_kernels(reaction_kernels) {
-    auto reaction_data_buffer = this->reaction_data;
-    auto reaction_kernel_buffer = this->reaction_kernels;
-
+        out_states(out_states), reaction_data(std::move(reaction_data)),
+        reaction_kernels(std::move(reaction_kernels)) {
     this->calculate_rates_int_syms =
-        reaction_data_buffer.get_arg_pack().required_int_props.to_sym_vector();
+        this->reaction_data.get_arg_pack().required_int_props.to_sym_vector();
 
     this->calculate_rates_real_syms =
-        reaction_data_buffer.get_arg_pack().required_real_props.to_sym_vector();
+        this->reaction_data.get_arg_pack().required_real_props.to_sym_vector();
 
-    this->apply_int_syms = reaction_kernel_buffer.get_arg_pack()
+    this->apply_int_syms = this->reaction_kernels.get_arg_pack()
                                .required_int_props.to_sym_vector();
 
-    this->apply_real_syms = reaction_kernel_buffer.get_arg_pack()
+    this->apply_real_syms = this->reaction_kernels.get_arg_pack()
                                 .required_real_props.to_sym_vector();
 
     auto descendant_matrix_spec =
-        reaction_kernel_buffer.get_descendant_matrix_spec();
+        this->reaction_kernels.get_descendant_matrix_spec();
 
     this->descendant_particles = std::make_shared<NP::DescendantProducts>(
         this->get_sycl_target(), descendant_matrix_spec,
@@ -238,20 +237,23 @@ struct LinearReactionBaseImpl : public AbstractReaction {
    */
   void calculate_rates_v(NP::ParticleSubGroupSharedPtr particle_sub_group,
                          INT cell_idx_start, INT cell_idx_end) override {
-    auto reaction_data_on_device = this->reaction_data.get_on_device_obj();
-
+    NESOASSERT(particle_sub_group != nullptr,
+               "particle_sub_group passed to calculate_rates_v must not be "
+               "null.");
     auto sycl_target_stored = this->get_sycl_target();
-    this->blockwise_flush_buffer(particle_sub_group, cell_idx_start,
-                                 cell_idx_end);
-    auto device_rate_buffer = this->get_device_rate_buffer();
-    auto device_weight_buffer = this->get_device_weight_buffer();
-
     // The ->get_particle_group() is temporary since NP::ParticleSubGroup
     // doesn't have a sycl_target member
     NESOASSERT(particle_sub_group->get_particle_group()->sycl_target ==
                    sycl_target_stored,
                "sycl_target assigned to particle_group is not the same as "
                "the sycl_target passed to Reaction object...");
+
+    auto reaction_data_on_device = this->reaction_data.get_on_device_obj();
+
+    this->blockwise_flush_buffer(particle_sub_group, cell_idx_start,
+                                 cell_idx_end);
+    auto device_rate_buffer = this->get_device_rate_buffer();
+    auto device_weight_buffer = this->get_device_weight_buffer();
 
     constexpr auto data_dim = REACTION_DATA_T::get_dim();
 
@@ -318,19 +320,27 @@ struct LinearReactionBaseImpl : public AbstractReaction {
                INT cell_idx_start, INT cell_idx_end, double dt,
                NP::ParticleGroupSharedPtr child_group,
                bool full_weight = false) override {
+    NESOASSERT(particle_sub_group != nullptr,
+               "particle_sub_group passed to apply_v must not be null.");
+    NESOASSERT(child_group != nullptr,
+               "child_group passed to apply_v must not be null.");
     auto sycl_target_stored = this->get_sycl_target();
-    auto device_rate_buffer = this->get_device_rate_buffer();
-    auto device_weight_buffer = this->get_device_weight_buffer();
-
-    auto reaction_kernel_on_device = this->reaction_kernels.get_on_device_obj();
-
-    std::array<INT, num_products_per_parent> out_states_arr = this->out_states;
     // The ->get_particle_group() is temporary since NP::ParticleSubGroup
     // doesn't have a sycl_target member
     NESOASSERT(particle_sub_group->get_particle_group()->sycl_target ==
                    sycl_target_stored,
                "sycl_target assigned to particle_group is not the same as "
                "the sycl_target passed to Reaction object...");
+    NESOASSERT(child_group->sycl_target == sycl_target_stored,
+               "sycl_target assigned to child_group is not the same as "
+               "the sycl_target passed to Reaction object...");
+
+    auto device_rate_buffer = this->get_device_rate_buffer();
+    auto device_weight_buffer = this->get_device_weight_buffer();
+
+    auto reaction_kernel_on_device = this->reaction_kernels.get_on_device_obj();
+
+    std::array<INT, num_products_per_parent> out_states_arr = this->out_states;
     this->blockwise_flush_pre_req_data(particle_sub_group, cell_idx_start,
                                        cell_idx_end);
 
@@ -381,10 +391,10 @@ struct LinearReactionBaseImpl : public AbstractReaction {
         NP::Access::read(device_rate_buffer),
         NP::Access::read(this->get_pre_req_data()),
         NP::Access::read(device_weight_buffer),
-        NP::Access::write(this->get_total_reaction_rate()));
+        NP::Access::read(this->get_total_reaction_rate()));
 
     INT npart_block = 0;
-    for (auto cx = cell_idx_start; cx < cell_idx_end; cx++) {
+    for (INT cx = cell_idx_start; cx < cell_idx_end; cx++) {
       npart_block += particle_sub_group->get_npart_cell(cx);
     }
 
@@ -432,27 +442,23 @@ struct LinearReactionBaseImpl : public AbstractReaction {
    * @param cell_idx_end Loop end index - cell up to which the buffer is flushed
    */
   void blockwise_flush_buffer(NP::ParticleSubGroupSharedPtr particle_sub_group,
-                              int cell_idx_start, int cell_idx_end) {
-    auto device_rate_buffer_size = this->get_device_rate_buffer_size();
+                              INT cell_idx_start, INT cell_idx_end) {
+    NESOASSERT(particle_sub_group != nullptr,
+               "particle_sub_group passed to blockwise_flush_buffer must not "
+               "be null.");
+    const size_t device_rate_buffer_size = this->get_device_rate_buffer_size();
     INT npart_block = 0;
-    for (auto cx = cell_idx_start; cx < cell_idx_end; cx++) {
+    for (INT cx = cell_idx_start; cx < cell_idx_end; cx++) {
       npart_block += particle_sub_group->get_npart_cell(cx);
     }
+    NESOASSERT(npart_block >= 0, "Block particle count must be non-negative.");
 
-    if (device_rate_buffer_size < npart_block) {
-      NESOASSERT(npart_block <= this->get_max_buffer_size(),
-                 "Number of particles in cell exceeds the maximum reaction "
-                 "buffer size");
-      if ((npart_block * 2) < this->get_max_buffer_size()) {
-        this->flush_buffer(npart_block * 2);
-        this->flush_weight_buffer(npart_block * 2);
-      } else {
-        this->flush_buffer(this->get_max_buffer_size());
-        this->flush_weight_buffer(this->get_max_buffer_size());
-      }
-    } else if (npart_block < (device_rate_buffer_size / 4)) {
-      this->flush_buffer((npart_block * 2));
-      this->flush_weight_buffer((npart_block * 2));
+    const size_t target_capacity = utils::select_reaction_buffer_capacity(
+        device_rate_buffer_size, static_cast<size_t>(npart_block),
+        this->get_max_buffer_size());
+    if (target_capacity != device_rate_buffer_size) {
+      this->flush_buffer(target_capacity);
+      this->flush_weight_buffer(target_capacity);
     }
   }
 
@@ -488,24 +494,22 @@ struct LinearReactionBaseImpl : public AbstractReaction {
    */
   void
   blockwise_flush_pre_req_data(NP::ParticleSubGroupSharedPtr particle_sub_group,
-                               int cell_idx_start, int cell_idx_end) {
-    auto shape = this->get_pre_req_data()->index.shape;
-    auto pre_req_buffer_size = shape[0];
+                               INT cell_idx_start, INT cell_idx_end) {
+    NESOASSERT(particle_sub_group != nullptr,
+               "particle_sub_group passed to blockwise_flush_pre_req_data must "
+               "not be null.");
+    const size_t pre_req_buffer_size = this->get_pre_req_data()->index.shape[0];
     INT npart_block = 0;
-    for (auto cx = cell_idx_start; cx < cell_idx_end; cx++) {
+    for (INT cx = cell_idx_start; cx < cell_idx_end; cx++) {
       npart_block += particle_sub_group->get_npart_cell(cx);
     }
-    if (pre_req_buffer_size < npart_block) {
-      NESOASSERT(npart_block <= this->get_max_buffer_size(),
-                 "Number of particles in cell exceeds the maximum reaction "
-                 "buffer size");
-      if ((npart_block * 2) < this->get_max_buffer_size()) {
-        this->flush_pre_req_data(npart_block * 2);
-      } else {
-        this->flush_pre_req_data(this->get_max_buffer_size());
-      }
-    } else if (npart_block < (pre_req_buffer_size / 4)) {
-      this->flush_pre_req_data((npart_block * 2));
+    NESOASSERT(npart_block >= 0, "Block particle count must be non-negative.");
+
+    const size_t target_capacity = utils::select_reaction_buffer_capacity(
+        pre_req_buffer_size, static_cast<size_t>(npart_block),
+        this->get_max_buffer_size());
+    if (target_capacity != pre_req_buffer_size) {
+      this->flush_pre_req_data(target_capacity);
     }
   }
   /**
@@ -591,9 +595,9 @@ struct LinearReactionBase
                      const PropertiesMap properties_map = PropertiesMap())
       : LinearReactionBaseImpl<num_products_per_parent, REACTION_DATA_T,
                                REACTION_KERNELS_T>(
-            sycl_target, in_state, out_states, reaction_data, reaction_kernels,
-            properties_map),
-        data_calculator(data_calculator) {
+            sycl_target, in_state, out_states, std::move(reaction_data),
+            std::move(reaction_kernels), properties_map),
+        data_calculator(std::move(data_calculator)) {
     static_assert(std::is_base_of_v<AbstractDataCalculator, DATA_CALC_T>,
                   "Template parameter DATA_CALC_T is not derived from "
                   "AbstractDataCalculator...");
@@ -635,8 +639,9 @@ struct LinearReactionBase
                      REACTION_DATA_T reaction_data,
                      REACTION_KERNELS_T reaction_kernels,
                      const PropertiesMap properties_map = PropertiesMap())
-      : LinearReactionBase(sycl_target, in_state, out_states, reaction_data,
-                           reaction_kernels, DATA_CALC_T(), properties_map) {}
+      : LinearReactionBase(
+            sycl_target, in_state, out_states, std::move(reaction_data),
+            std::move(reaction_kernels), DATA_CALC_T(), properties_map) {}
 
   /**
    * @brief Function to fill pre_req_data
