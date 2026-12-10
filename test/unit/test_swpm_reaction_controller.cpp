@@ -135,6 +135,8 @@ TEST(SWPMReactionController, single_reaction) {
     const int nrow = weight->nrow;
 
     for (int rowx = 0; rowx < nrow; rowx++) {
+      SCOPED_TRACE(::testing::Message()
+                   << "cell = " << i << ", row = " << rowx);
       EXPECT_DOUBLE_EQ(weight->at(rowx, 0), 1.0);
       if (species_id->at(rowx, 0) == 2) {
         EXPECT_DOUBLE_EQ(velocity->at(rowx, 0),
@@ -313,6 +315,8 @@ TEST(SWPMReactionController, multi_reaction) {
     const int nrow = weight->nrow;
 
     for (int rowx = 0; rowx < nrow; rowx++) {
+      SCOPED_TRACE(::testing::Message()
+                   << "cell = " << i << ", row = " << rowx);
       if (species_id->at(rowx, 0) > 1) {
         EXPECT_DOUBLE_EQ(weight->at(rowx, 0), 0.5);
       } else {
@@ -428,7 +432,7 @@ TEST(SWPMReactionController, double_step) {
         std::array<INT, 2>{2, 3}, cs_data, scattering_kernels,
         pair_data_calculator);
 
-    controller.add_reaction(swpm_reaction);
+    EXPECT_NO_THROW(controller.add_reaction(swpm_reaction));
 
     if (std::getenv("TEST_NESOASSERT") != nullptr) {
       EXPECT_THROW(controller.add_reaction(nullptr), std::logic_error);

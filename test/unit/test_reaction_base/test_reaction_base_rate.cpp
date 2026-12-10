@@ -77,6 +77,7 @@ TEST(LinearReactionBase, zero_denominator_guards) {
 
   // 1. Zero individual rate with a positive competing rate
   {
+    SCOPED_TRACE("zero individual rate with a positive competing rate");
     auto particle_group = create_test_particle_group(N_total);
     auto subgroup = particle_sub_group(particle_group);
     auto descendants = std::make_shared<NP::ParticleGroup>(
@@ -116,6 +117,8 @@ TEST(LinearReactionBase, zero_denominator_guards) {
 
   // 2. All-zero rates (both standard and full_weight)
   for (const bool full_weight : {false, true}) {
+    SCOPED_TRACE(full_weight ? "all-zero rates: full weight"
+                             : "all-zero rates: standard weight");
     auto particle_group = create_test_particle_group(N_total);
     auto subgroup = particle_sub_group(particle_group);
     auto descendants = std::make_shared<NP::ParticleGroup>(
@@ -143,6 +146,7 @@ TEST(LinearReactionBase, zero_denominator_guards) {
 
   // 3. Zero timestep (dt = 0.0)
   {
+    SCOPED_TRACE("zero timestep");
     auto particle_group = create_test_particle_group(N_total);
     auto subgroup = particle_sub_group(particle_group);
     auto descendants = std::make_shared<NP::ParticleGroup>(
@@ -169,6 +173,8 @@ TEST(LinearReactionBase, zero_denominator_guards) {
 
   // 4. Zero particle weight
   for (const bool full_weight : {false, true}) {
+    SCOPED_TRACE(full_weight ? "zero particle weight: full weight"
+                             : "zero particle weight: standard weight");
     auto particle_group = create_test_particle_group(N_total);
     particle_loop(
         "zero_weights", particle_group, [](auto w) { w[0] = 0.0; },
