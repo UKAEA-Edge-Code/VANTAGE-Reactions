@@ -65,6 +65,22 @@ TEST(ParticleSpecBuilder, add_particle_prop) {
   EXPECT_EQ(test_particle_spec.contains(electron_temp_prop), true);
 }
 
+TEST(ParticleSpecBuilder, independent_dimensions) {
+  ParticleSpecBuilder builder(2, 3, {});
+  auto spec = builder.get_particle_spec();
+
+  EXPECT_TRUE(spec.contains(NP::ParticleProp(NP::Sym<REAL>("POSITION"), 2)));
+  EXPECT_TRUE(spec.contains(NP::ParticleProp(NP::Sym<REAL>("VELOCITY"), 3)));
+}
+
+TEST(ParticleSpecBuilder, equal_dimensions_with_empty_map) {
+  ParticleSpecBuilder builder(2, {});
+  auto spec = builder.get_particle_spec();
+
+  EXPECT_TRUE(spec.contains(NP::ParticleProp(NP::Sym<REAL>("POSITION"), 2)));
+  EXPECT_TRUE(spec.contains(NP::ParticleProp(NP::Sym<REAL>("VELOCITY"), 2)));
+}
+
 TEST(ParticleSpecBuilder, add_particle_spec) {
   auto particle_group = create_test_particle_group(100);
 
