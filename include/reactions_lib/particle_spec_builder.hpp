@@ -35,6 +35,19 @@ struct ParticleSpecBuilder {
                       const PropertiesMap properties_map = PropertiesMap());
 
   /**
+   * \overload
+   * @brief Populates the generally required properties in Reactions
+   * with independent position and velocity dimensions.
+   *
+   * @param ndim_position Dimensionality of the position property.
+   * @param ndim_velocity Dimensionality of the velocity property.
+   * @param properties_map Property name mappings. Pass `{}` to use the
+   * default mappings.
+   */
+  ParticleSpecBuilder(int ndim_position, int ndim_velocity,
+                      const PropertiesMap properties_map);
+
+  /**
    * @brief Method to add particle properties to member particle_spec.
    *
    * @tparam PROP_TYPE Specifier for type of property (INT or REAL)
