@@ -9,11 +9,15 @@ ParticleSpecBuilder::ParticleSpecBuilder(NP::ParticleSpec particle_spec) {
 }
 
 ParticleSpecBuilder::ParticleSpecBuilder(int ndim,
+                                         const PropertiesMap properties_map)
+    : ParticleSpecBuilder(ndim, ndim, properties_map) {}
+
+ParticleSpecBuilder::ParticleSpecBuilder(int ndim_position, int ndim_velocity,
                                          const PropertiesMap properties_map) {
   this->add_particle_spec(NP::ParticleSpec(
       NP::ParticleProp(
-          NP::Sym<REAL>(properties_map.at(default_properties.position)), ndim,
-          true),
+          NP::Sym<REAL>(properties_map.at(default_properties.position)),
+          ndim_position, true),
       NP::ParticleProp(
           NP::Sym<INT>(properties_map.at(default_properties.cell_id)), 1,
           true)));
@@ -24,13 +28,13 @@ ParticleSpecBuilder::ParticleSpecBuilder(int ndim,
       default_properties.grouping_index, default_properties.linear_index});
   auto real_props_scalar = Properties<REAL>(std::vector<int>{
       default_properties.weight, default_properties.tot_reaction_rate});
-  auto real_props_vector =
-      Properties<REAL>(std::vector<int>{default_properties.velocity});
 
   this->add_particle_prop(int_props, 1, false, properties_map);
   this->add_particle_prop(real_props_scalar, 1, false, properties_map);
-  this->add_particle_prop(real_props_vector, ndim = ndim, false,
-                          properties_map);
+
+  this->add_particle_spec(NP::ParticleSpec(NP::ParticleProp(
+      NP::Sym<REAL>(properties_map.at(default_properties.velocity)),
+      ndim_velocity, false)));
 }
 
 void ParticleSpecBuilder::add_particle_spec(
